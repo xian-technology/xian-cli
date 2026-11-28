@@ -54,7 +54,7 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
-          for repo in xian-abci xian-py; do
+          for repo in xian-abci xian-contracting xian-py xian-configs xian-stack; do
             remote="https://github.com/xian-technology/${repo}"
             if git ls-remote --exit-code --heads "$remote" "refs/heads/$BRANCH" >/dev/null 2>&1; then
               git -C "$repo" fetch --depth=1 origin "$BRANCH"
