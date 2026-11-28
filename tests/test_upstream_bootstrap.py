@@ -64,9 +64,6 @@ def write_config(home: Path, *, enabled=True):
 
 def test_upstream_release_roundtrip_and_status_preserve_source_identity(tmp_path):
     manifest = release()
-    # Removed custom-fork fields must not survive normalization or status.
-    for field in ("cometbft_patch_path", "cometbft_patch_sha256", "cometbft_history_revision"):
-        manifest["build"][field] = "obsolete"
     payloads = [
         (profile(manifest), read_node_profile),
         (
@@ -299,3 +296,184 @@ def test_release_boundary_keeps_existing_validation(tmp_path, field, value):
     write_json(tmp_path / "p.json", profile(manifest))
     with pytest.raises(ValueError):
         read_node_profile(tmp_path / "p.json")
+
+
+# Source pins from the upstream-only stack releases aa90e4a and e393d33.
+COMMIT = "0880b4d378f347ab16e54ec677ff50d803f37d62"
+TIMER = "cd1b4d4fc38d108ad57e557cb9d15a0cdce044c2c2c21324166dee39e2cc8d00"
+STOCK = "0.39.0+" + COMMIT
+PATCHED = STOCK + ".xian." + TIMER
+FIELD = "cometbft_abci_flush_patch_sha256"
+SOURCE = {
+    "cometbft_version": "0.40.0",
+    "cometbft_source_url": "https://codeload.github.com/cometbft/cometbft/tar.gz/" + COMMIT,
+    "cometbft_source_sha256": "c421c1461494d4e1e922a334f1899aab2f638e990a465316ed6e2437a8d71a66",
+    "cometbft_source_commit": COMMIT,
+}
+
+
+@pytest.mark.parametrize("patched", [False, True])
+def test_release_profile_and_network_preserve_exact_binary_intent(tmp_path, patched):
+    manifest = release()
+    manifest["build"].update(SOURCE)
+    if patched:
+        manifest["build"][FIELD] = TIMER
+    network = {
+        "schema_version": 1,
+        "name": "local",
+        "chain_id": "local",
+        "genesis": {"kind": "source", "source": "genesis.json"},
+        "node_release_manifest": manifest,
+    }
+    for reader, value in [(read_network_manifest, network), (read_node_profile, profile(manifest))]:
+        path = tmp_path / reader.__name__
+        write_json(path, value)
+        normalized = reader(path)["node_release_manifest"]
+        assert normalized["build"] == manifest["build"]
+        assert _release_summary(normalized)["release_manifest_build"] == manifest["build"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {FIELD: None},
+        {FIELD: ""},
+        {FIELD: "a" * 64},
+        {FIELD: TIMER.upper()},
+        {"cometbft_source_url": "https://example.invalid/elsewhere"},
+        {"cometbft_version": "0.39.3"},
+        {"cometbft_source_sha256": "f" * 64},
+        {"cometbft_source_commit": "a" * 40},
+        {"cometbft_patch_path": "retired.patch"},
+        {"cometbft_history_revision": "legacy"},
+        {"cometbft_patch_sha256": TIMER},
+    ],
+)
+def test_release_rejects_unrecognized_comet_builds(tmp_path, overrides):
+    manifest = release()
+    manifest["build"].update({**SOURCE, FIELD: TIMER, **overrides})
+    write_json(tmp_path / "p", profile(manifest))
+    with pytest.raises(ValueError, match="cometbft"):
+        read_node_profile(tmp_path / "p")
+
+
+@pytest.mark.parametrize(
+    "patch,observed,ok",
+    [
+        (False, STOCK, True),
+        (True, PATCHED, True),
+        (False, PATCHED, False),
+        (True, STOCK, False),
+        (True, PATCHED[:-1], False),
+        (True, None, False),
+        (False, "0.39.0", False),
+        (False, None, None),
+    ],
+)
+def test_status_and_doctor_match_observed_binary(patch, observed, ok):
+    from xian_cli.commands.doctor import _doctor_backend_check
+
+    release_manifest = release()
+    release_manifest["build"].update(SOURCE)
+    if patch:
+        release_manifest["build"][FIELD] = TIMER
+    status = {
+        "node_release_manifest": release_manifest,
+        "initialized": True,
+        "backend_running": True,
+        "backend_status": {"cometbft_binary_version": observed},
+    }
+    status["summary"] = node._summarize_node_status(status)
+    check = status["summary"]["cometbft_binary"]
+    assert check == {
+        "observed_version": observed,
+        "expected_version": PATCHED if patch else STOCK,
+        "ok": ok,
+    }
+    if ok is False:
+        with pytest.raises(RuntimeError, match="CometBFT"):
+            _doctor_backend_check(status)
+    else:
+        _doctor_backend_check(status)
+
+
+def test_tag_archive_binary_uses_its_embedded_version_without_a_commit():
+    from xian_cli.comet_release import comet_binary_check
+
+    manifest = release()
+    build = manifest["build"]
+    del build["cometbft_source_commit"]
+    build.update(
+        {
+            "cometbft_version": "0.39.3",
+            "cometbft_source_url": "https://github.com/cometbft/cometbft/archive/refs/tags/v0.39.3.tar.gz",
+            "cometbft_source_sha256": (
+                "f674a39ce3bdb3f62ac547a1c3296142ef1433f56fff185055c50a38b3afeee8"
+            ),
+        }
+    )
+    assert comet_binary_check(manifest, "0.39.0")["ok"] is True
+    assert comet_binary_check(manifest, PATCHED)["ok"] is False
+
+
+@pytest.mark.parametrize("observed,exit_code", [(PATCHED, 0), (STOCK, 1), (None, 1)])
+def test_node_health_checks_the_binary_not_the_rpc_version(
+    tmp_path, monkeypatch, capsys, observed, exit_code
+):
+    manifest = release()
+    manifest["build"].update({**SOURCE, FIELD: TIMER})
+    p = profile(manifest)
+    write_json(tmp_path / "profile", p)
+    write_config(tmp_path, enabled=False)
+    context = {
+        "profile_path": tmp_path / "profile",
+        "profile": p,
+        "network_path": tmp_path / "network",
+        "network": {},
+        "home": tmp_path,
+        "stack_dir": tmp_path,
+    }
+    monkeypatch.setattr(node, "_resolve_node_context", lambda args: context)
+    monkeypatch.setattr(
+        node, "get_xian_stack_node_health", lambda **kw: {"cometbft_binary_version": observed}
+    )
+    args = SimpleNamespace(rpc_url="http://127.0.0.1:26657", skip_disk_check=True)
+    assert node._handle_node_health(args) == exit_code
+    assert json.loads(capsys.readouterr().out)["cometbft_binary"]["ok"] is (exit_code == 0)
+
+
+def test_observed_version_without_a_manifest_is_visible_as_unverified():
+    from xian_cli.commands.doctor import _doctor_backend_check
+
+    status = {
+        "initialized": True,
+        "backend_running": True,
+        "backend_status": {"cometbft_binary_version": PATCHED},
+    }
+    status["summary"] = node._summarize_node_status(status)
+    check = {"expected_version": None, "observed_version": PATCHED, "ok": None}
+    assert status["summary"]["cometbft_binary"] == check
+    assert _doctor_backend_check(status)["cometbft_binary"] == check
+
+
+@pytest.mark.parametrize(
+    "observed,ok",
+    [
+        ("0.45.0+" + "d" * 40, True),
+        ("0.45.0+" + "e" * 40, False),
+        ("wrong+" + "d" * 40, False),
+    ],
+)
+def test_unknown_upstream_commit_keeps_bounded_version_comparison(observed, ok):
+    from xian_cli.comet_release import comet_binary_check
+
+    assert comet_binary_check(release(), observed)["ok"] is ok
+
+
+def test_unknown_legacy_source_tag_keeps_bare_version_unverified():
+    from xian_cli.comet_release import comet_binary_check
+
+    manifest = release()
+    del manifest["build"]["cometbft_source_commit"]
+    assert comet_binary_check(manifest, "0.38.0")["ok"] is None
+    assert comet_binary_check(manifest, PATCHED)["ok"] is False
