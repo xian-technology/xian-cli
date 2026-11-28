@@ -39,12 +39,13 @@ def _write_validator_material_files(
     *,
     out_dir: Path,
     private_key: str | None = None,
+    key_type: str = "ed25519",
     force: bool = False,
 ) -> Path:
     for name in ("priv_validator_key.json", "validator_key_info.json"):
         validate_secret_output(out_dir / name, force=force)
     node_setup = get_node_setup_module()
-    payload = node_setup.generate_validator_material(private_key)
+    payload = node_setup.generate_validator_material(private_key, key_type=key_type)
     ensure_secret_dir(out_dir)
     write_json(
         out_dir / "priv_validator_key.json",

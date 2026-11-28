@@ -333,6 +333,11 @@ def build_parser() -> argparse.ArgumentParser:
         "generate", help="generate validator key material"
     )
     generate_parser.add_argument(
+        "--validator-key-type",
+        choices=("ed25519", "ml_dsa_65"),
+        help="validator signing algorithm; pinned genesis selects the suite on join",
+    )
+    generate_parser.add_argument(
         "--private-key-env",
         help="environment variable that contains the existing private key",
     )
@@ -356,6 +361,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="overwrite existing output files",
     )
     generate_parser.set_defaults(handler_name="_handle_keys_validator_generate")
+    prove_parser = validator_subparsers.add_parser(
+        "prove", help="prove possession of a consensus key for validators.register"
+    )
+    prove_parser.add_argument(
+        "--key-file", type=Path, required=True, help="0600 validator key JSON"
+    )
+    prove_parser.add_argument("--chain-id", required=True)
+    prove_parser.add_argument(
+        "--account", required=True, help="64-character validator member address"
+    )
+    prove_parser.set_defaults(handler_name="_handle_keys_validator_prove")
 
     network_parser = subparsers.add_parser("network", help="network manifests")
     network_subparsers = network_parser.add_subparsers(dest="network_command", required=True)
@@ -534,6 +550,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     create_parser.add_argument(
+        "--validator-key-type",
+        choices=("ed25519", "ml_dsa_65"),
+        help="validator signing algorithm; pinned genesis selects the suite on join",
+    )
+    create_parser.add_argument(
         "--generate-validator-key",
         action="store_true",
         help="generate validator key material for the initial validator",
@@ -547,6 +568,17 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     create_parser.add_argument(
+        "--validator-account",
+        action="append",
+        metavar="NAME=ADDRESS",
+        help="bind each ML-DSA signer to its 64-character governance account",
+    )
+    create_parser.add_argument(
+        "--account-registry",
+        type=Path,
+        help="public JSON object containing genesis account policy and records",
+    )
+    create_parser.add_argument(
         "--validator-power",
         type=int,
         default=10,
@@ -556,9 +588,7 @@ def build_parser() -> argparse.ArgumentParser:
     create_parser.add_argument(
         "--snapshot-signing-key",
         action="append",
-        help=(
-            "trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"
-        ),
+        help=("trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"),
     )
     create_parser.add_argument(
         "--seed",
@@ -663,6 +693,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     join_parser.add_argument(
+        "--validator-key-type",
+        choices=("ed25519", "ml_dsa_65"),
+        help="validator signing algorithm; pinned genesis selects the suite on join",
+    )
+    join_parser.add_argument(
         "--generate-validator-key",
         action="store_true",
         help="generate validator key material into ./keys/<name> by default",
@@ -708,9 +743,7 @@ def build_parser() -> argparse.ArgumentParser:
     join_parser.add_argument(
         "--snapshot-signing-key",
         action="append",
-        help=(
-            "trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"
-        ),
+        help=("trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"),
     )
     join_parser.add_argument(
         "--init-node",

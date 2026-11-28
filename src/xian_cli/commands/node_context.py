@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from xian.state_sync_policy import validate_comet_state_sync_disabled
+from xian.validator_keys import ValidatorSuite
 
 from xian_cli.abci_bridge import (
     get_genesis_builder_module,
@@ -172,11 +173,13 @@ def _extract_priv_validator_key(payload: dict) -> dict:
 
 
 def _extract_validator_private_key_hex(payload: dict) -> str:
+    priv_validator_key = _extract_priv_validator_key(payload)
+    if ValidatorSuite.from_json_key(priv_validator_key["pub_key"]) is not ValidatorSuite.ED25519:
+        raise ValueError("ML-DSA genesis requires a separate founder private key")
     private_key_hex = payload.get("validator_private_key_hex")
     if private_key_hex is not None:
         return private_key_hex
 
-    priv_validator_key = _extract_priv_validator_key(payload)
     try:
         raw_private_key = base64.b64decode(priv_validator_key["priv_key"]["value"].encode("ascii"))
     except (KeyError, ValueError) as exc:
@@ -187,20 +190,15 @@ def _extract_validator_private_key_hex(payload: dict) -> str:
     return raw_private_key[:32].hex()
 
 
-def _extract_validator_public_key_hex(payload: dict) -> str:
-    public_key_hex = payload.get("validator_public_key_hex")
-    if public_key_hex is not None:
-        return public_key_hex
-
-    priv_validator_key = _extract_priv_validator_key(payload)
-    try:
-        raw_public_key = base64.b64decode(priv_validator_key["pub_key"]["value"].encode("ascii"))
-    except (KeyError, ValueError) as exc:
-        raise ValueError("validator key file does not contain a usable public key") from exc
-
-    if len(raw_public_key) != 32:
-        raise ValueError("validator key file does not contain a usable public key")
-    return raw_public_key.hex()
+def _creation_account(validator: dict) -> str:
+    key = _extract_priv_validator_key(validator["validator_key_payload"])["pub_key"]
+    suite = ValidatorSuite.from_json_key(key)
+    if suite is ValidatorSuite.ML_DSA_65:
+        member = validator.get("account_public_key")
+        if not member:
+            raise ValueError("ML-DSA genesis requires a separate validator account")
+        return member
+    return suite.decode_json(key).hex()
 
 
 def _build_creation_validator_entries(
@@ -209,9 +207,7 @@ def _build_creation_validator_entries(
 ) -> list[dict[str, object]]:
     return [
         {
-            "account_public_key": _extract_validator_public_key_hex(
-                validator["validator_key_payload"]
-            ),
+            "account_public_key": _creation_account(validator),
             "name": validator["name"],
             "power": validator["power"],
             "priv_validator_key": _extract_priv_validator_key(validator["validator_key_payload"]),
@@ -228,6 +224,7 @@ def _build_creation_genesis(
     genesis_bundle: str,
     validator_constructor_overrides: dict[str, object] | None = None,
     fee_policy: dict | None = None,
+    registry: dict | None = None,
 ) -> dict:
     genesis_builder = get_genesis_builder_module()
     return genesis_builder.build_local_network_genesis(
@@ -237,6 +234,11 @@ def _build_creation_genesis(
         network=genesis_bundle,
         validator_constructor_overrides=validator_constructor_overrides,
         fee_policy=fee_policy,
+        **(
+            {"account_policy": registry["policy"], "account_records": registry["records"]}
+            if registry
+            else {}
+        ),
     )
 
 
