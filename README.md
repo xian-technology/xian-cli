@@ -354,6 +354,12 @@ uv run xian client query balance \
 - hash-pinned contract-bundle validation
 - wallet, query, call / simulate, and transaction automation via `xian-py`
 
+For `xian client tx` commands, select an encrypted active credential with
+`--active-backup-file` and `--backup-password-env`. Pass the expected chain ID.
+The sender remains the credential’s original account address. Keep the master
+backup offline. Historical active files without a policy marker can be bound
+to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
+
 ## Command Groups
 
 - `xian keys ...` — generate validator and account material
