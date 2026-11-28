@@ -59,9 +59,13 @@ def _doctor_backend_check(status: dict[str, object]) -> dict[str, object]:
         raise RuntimeError(str(status["backend_error"]))
     if not status.get("backend_running"):
         raise RuntimeError("xian-stack backend is not running")
+    binary = status.get("summary", {}).get("cometbft_binary", {})
+    if binary.get("ok") is False:
+        raise RuntimeError(f"CometBFT binary does not match the release manifest: {binary}")
     return {
         "stack_dir": status.get("stack_dir"),
         "backend_running": True,
+        **({"cometbft_binary": binary} if binary else {}),
     }
 
 

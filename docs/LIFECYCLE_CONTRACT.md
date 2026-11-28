@@ -50,7 +50,7 @@ Command intent:
 
 ### Supported Bootstrap and Upstream Provenance
 
-Xian uses unmodified upstream CometBFT. Bootstrap through replay from genesis
+Xian supports stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
 or a verified full-node-store snapshot. Managed CometBFT configuration sets
 `[statesync].enable = false`. Initialization validates an existing `config.toml`
 before overwriting it, and startup validates it before launching the runtime,
@@ -63,12 +63,17 @@ Recognized legacy trust settings are ignored. Health and doctor report enabled
 or malformed legacy settings under `profile_config`. Stop, status, endpoints
 and stopped full-store snapshot operations remain available for these profiles.
 
-Release manifest schema 1 preserves optional `build.cometbft_source_commit`
-(40 lowercase hex characters) alongside the existing source URL/SHA256 and
-release source version. Status preserves that source commit. Legacy ordinary
-replay manifests without it remain readable. Custom patch/history fields are
-not part of this upstream artifact contract. Provenance describes configured
-source intent and is not running-binary attestation.
+Release manifest schema 1 preserves the upstream source URL, archive digest
+and optional lowercase 40-hex source commit. An absent
+`build.cometbft_abci_flush_patch_sha256` selects the stock binary. The only
+accepted patch is the reviewed ABCI flush-timer change on its exact upstream
+archive and commit. Parsing rejects retired history and snapshot patch fields.
+For registry nodes, status exposes the expected and observed `cometbft version`
+strings under `summary.cometbft_binary` when the backend is running. Health
+and live doctor fail if the observed build disagrees, or an explicitly requested
+timer build cannot be observed. Older backends can report an unverified stock
+build (`ok: null`). CometBFT RPC reports the upstream protocol version and
+cannot distinguish these builds. The image digest anchors release identity.
 
 ## Internal Lifecycle Stages
 

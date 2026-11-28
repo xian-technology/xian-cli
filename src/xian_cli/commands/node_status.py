@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from xian_cli.comet_release import TIMER_FIELD, comet_binary_check
 from xian_cli.commands.node_options import service_config
 
 _RELEASE_BUILD_FIELDS = (
@@ -93,9 +94,7 @@ def _release_summary(release_manifest: object) -> dict:
             field: build.get(field) for field in _RELEASE_BUILD_FIELDS
         }
         summary["release_manifest_build"].update(
-            {"cometbft_source_commit": build["cometbft_source_commit"]}
-            if "cometbft_source_commit" in build
-            else {}
+            {key: build[key] for key in ("cometbft_source_commit", TIMER_FIELD) if key in build}
         )
     return summary
 
@@ -129,7 +128,7 @@ def _backend_summary(backend_status: object, service_flags: dict) -> dict:
 def summarize_node_status(result: dict, *, block_age_seconds: Callable) -> dict:
     profile = result.get("profile", {})
     services = profile_service_summary(profile)
-    return {
+    summary = {
         "state": _node_state(result),
         "initialized": bool(result.get("initialized")),
         "operator_profile": profile.get("operator_profile"),
@@ -142,3 +141,10 @@ def summarize_node_status(result: dict, *, block_age_seconds: Callable) -> dict:
         **_release_summary(result.get("node_release_manifest")),
         **_backend_summary(result.get("backend_status"), services),
     }
+    if result.get("backend_running") and result.get("node_release_manifest"):
+        summary["cometbft_binary"] = comet_binary_check(
+            result["node_release_manifest"], result["backend_status"].get("cometbft_binary_version")
+        )
+        if summary["cometbft_binary"]["ok"] is False:
+            summary["state"] = "cometbft_build_mismatch"
+    return summary

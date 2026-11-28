@@ -115,7 +115,11 @@ def _normalized_release_manifest(manifest: dict) -> dict:
             "s6_overlay_noarch_sha256": build["s6_overlay_noarch_sha256"],
             "s6_overlay_x86_64_sha256": build["s6_overlay_x86_64_sha256"],
             "s6_overlay_aarch64_sha256": build["s6_overlay_aarch64_sha256"],
-            **{key: build[key] for key in ("cometbft_source_commit",) if key in build},
+            **{
+                key: build[key]
+                for key in ("cometbft_source_commit", "cometbft_abci_flush_patch_sha256")
+                if key in build
+            },
         },
         "images": manifest["images"],
     }

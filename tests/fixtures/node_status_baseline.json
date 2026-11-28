@@ -496,7 +496,12 @@
       "dex_automation_running": true,
       "dex_automation_reachable": true,
       "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true
+      "shielded_relayer_reachable": true,
+      "cometbft_binary": {
+        "expected_version": null,
+        "observed_version": null,
+        "ok": null
+      }
     },
     "uninitialized": {
       "state": "not_initialized",
@@ -646,7 +651,12 @@
       "dex_automation_running": true,
       "dex_automation_reachable": true,
       "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true
+      "shielded_relayer_reachable": true,
+      "cometbft_binary": {
+        "expected_version": null,
+        "observed_version": null,
+        "ok": null
+      }
     },
     "missing_metadata": {
       "state": "ready",
@@ -707,6 +717,11 @@
       },
       "runtime_service_images": {
         "abci": "node:current"
+      },
+      "cometbft_binary": {
+        "expected_version": null,
+        "observed_version": null,
+        "ok": null
       }
     },
     "invalid_release_backend": {

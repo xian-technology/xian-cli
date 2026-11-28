@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from xian_cli.abci_bridge import get_node_setup_module
+from xian_cli.comet_release import comet_binary_check
 from xian_cli.commands.common import (
     _block_age_seconds,
     _effective_node_image_config,
@@ -664,13 +665,23 @@ def _collect_node_health(args: argparse.Namespace) -> dict[str, object]:
             rpc_status_url=args.rpc_url,
             profile=profile,
         )
+    manifest = _effective_node_release_manifest(profile, network)
+    if manifest:
+        payload["cometbft_binary"] = comet_binary_check(
+            manifest, payload.get("health", {}).get("cometbft_binary_version")
+        )
     return payload
 
 
 def _handle_node_health(args: argparse.Namespace) -> int:
     result = _collect_node_health(args)
     print(json.dumps(result, indent=2))
-    return 0 if (result["profile_config"]["ok"] and result["cometbft_config"]["ok"]) else 1
+    ok = (
+        result["profile_config"]["ok"]
+        and result["cometbft_config"]["ok"]
+        and result.get("cometbft_binary", {}).get("ok") is not False
+    )
+    return 0 if ok else 1
 
 
 def _handle_snapshot_restore(args: argparse.Namespace) -> int:

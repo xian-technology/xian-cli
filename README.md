@@ -165,7 +165,7 @@ remove older records before seven days. See the node logging guide in
 Advanced runtime settings cover CometBFT and application metrics. Numeric
 timing and ratio options in node profiles and templates must be finite.
 
-Xian uses unmodified upstream CometBFT. Bootstrap through ordinary replay from
+Xian pins its CometBFT source and optional ABCI flush-timer patch in the release manifest. Bootstrap through ordinary replay from
 genesis or a verified full-node-store snapshot. `node init` and `node start`
 require P2P application state sync to be disabled in the installed CometBFT
 configuration. `--skip-health-check` skips the startup RPC wait and still
@@ -186,8 +186,14 @@ This bootstrap trusts the configured snapshot signer; it is not independent
 replay of every block. Application-only `xian-state-snapshot` exports are offline
 data APIs and cannot bootstrap a node.
 
-Release provenance preserves upstream `cometbft_source_commit`, source URL and
-SHA256. It does not require a custom CometBFT patch or attest a running binary.
+Release manifest schema 1 preserves the upstream commit, source URL and SHA256.
+Omitting `build.cometbft_abci_flush_patch_sha256` selects stock CometBFT.
+Providing it selects the pinned timer patch. For a registry node, `node status`,
+`node health` and live `doctor` compare the version printed by the integrated
+container to that intent. Health and doctor fail on a mismatch. The status
+summary reports `cometbft_binary.ok` as null when a historical stock build
+cannot be checked. The version string is diagnostic. For release authenticity,
+verify the image digest through the trusted release channel.
 
 Create a signed full-store archive from a stopped nonvalidator home:
 
