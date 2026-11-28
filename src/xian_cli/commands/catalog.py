@@ -18,7 +18,7 @@ from xian_cli.models import (
     read_network_template,
     write_json,
 )
-from xian_cli.secret_files import load_secret_from_args
+from xian_cli.secret_files import assert_secret_file_permissions, load_secret_from_args
 
 
 def _load_template(
@@ -94,6 +94,20 @@ def _infer_contract_module_name(source_path: Path) -> str:
     return source_path.stem
 
 
+def _handle_keys_validator_prove(args: argparse.Namespace) -> int:
+    from xian.node_setup import validator_registration_proof
+    from xian.validator_keys import ValidatorSuite
+
+    from xian_cli.commands.node_context import _extract_priv_validator_key
+
+    assert_secret_file_permissions(args.key_file)
+    key = _extract_priv_validator_key(read_json(args.key_file))
+    public = ValidatorSuite.ML_DSA_65.decode_json(key["pub_key"]).hex()
+    proof = validator_registration_proof(key, args.chain_id, args.account)
+    print(json.dumps({"consensus_public_key": public, "consensus_proof": proof}))
+    return 0
+
+
 def _handle_keys_validator_generate(args: argparse.Namespace) -> int:
     if args.out_dir is None:
         raise ValueError(
@@ -114,6 +128,7 @@ def _handle_keys_validator_generate(args: argparse.Namespace) -> int:
     metadata_path = _write_validator_material_files(
         out_dir=args.out_dir.resolve(),
         private_key=private_key,
+        key_type=args.validator_key_type or "ed25519",
         force=args.force,
     )
     payload = read_json(metadata_path)

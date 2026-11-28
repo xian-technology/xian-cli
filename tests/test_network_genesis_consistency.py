@@ -52,26 +52,24 @@ def test_nodes_joining_a_created_bundle_network_share_one_genesis(tmp_path):
     assert genesis_a == genesis_b
 
 
-def test_node_init_rejects_bundle_genesis_without_fixed_time(tmp_path):
+def test_join_refuses_to_generate_key_for_unreproducible_pinned_genesis(tmp_path):
     run_cli("network", "create", "shared", "--base-dir", str(tmp_path), "--chain-id", "shared-1")
     manifest_path = tmp_path / "networks/shared/manifest.json"
     manifest = json.loads(manifest_path.read_text())
     del manifest["genesis"]["genesis_time"]
     manifest_path.write_text(json.dumps(manifest))
-    run_cli(
-        "network",
-        "join",
-        "node-a",
-        "--base-dir",
-        str(tmp_path),
-        "--network",
-        "shared",
-        "--generate-validator-key",
-        "--home",
-        str(tmp_path / "node-a"),
-    )
-
     with pytest.raises(ValueError, match="genesis_time"):
-        main(["node", "init", "node-a", "--base-dir", str(tmp_path)])
-
+        run_cli(
+            "network",
+            "join",
+            "node-a",
+            "--base-dir",
+            str(tmp_path),
+            "--network",
+            "shared",
+            "--generate-validator-key",
+            "--home",
+            str(tmp_path / "node-a"),
+        )
+    assert not (tmp_path / "keys/node-a").exists()
     assert not (tmp_path / "node-a/config/genesis.json").exists()

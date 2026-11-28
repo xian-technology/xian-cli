@@ -8,7 +8,9 @@ import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from xian.formatting import vk_is_formatted
 from xian.node_defaults import DEFAULT_BLOCK_POLICY_INTERVAL, DEFAULT_BLOCK_POLICY_MODE
+from xian.validator_keys import ValidatorSuite
 
 from xian_cli.abci_bridge import get_node_setup_module
 from xian_cli.commands.catalog import _load_template
@@ -25,6 +27,7 @@ from xian_cli.commands.common import (
 from xian_cli.commands.node import _initialize_node_from_args
 from xian_cli.commands.node_context import (
     _build_creation_genesis,
+    _extract_priv_validator_key,
     _extract_validator_private_key_hex,
     _resolve_effective_genesis_payload,
     _resolve_path,
@@ -72,12 +75,43 @@ def _collect_creation_validator_names(
     return bootstrap_name, validator_names
 
 
+def _creation_accounts(args, names: list[str]) -> dict[str, str]:
+    pairs = {}
+    for spec in args.validator_account or []:
+        name, _, account = spec.partition("=")
+        if (
+            name not in names
+            or name in pairs
+            or account in pairs.values()
+            or not vk_is_formatted(account)
+        ):
+            raise ValueError(
+                "--validator-account must bind a distinct validator NAME=64hex account"
+            )
+        pairs[name] = account
+    if args.validator_key_type == "ml_dsa_65" and args.genesis_source is None:
+        if not names or set(pairs) != set(names):
+            raise ValueError("supply --validator-account NAME=ADDRESS for every ML-DSA validator")
+        if not (args.generate_validator_key or args.validator_key_ref):
+            raise ValueError("ML-DSA genesis requires validator key material")
+        if not (
+            args.founder_private_key_file
+            or args.founder_private_key_stdin
+            or args.founder_private_key_env
+        ):
+            raise ValueError("ML-DSA genesis requires a separate founder private key")
+    elif pairs:
+        raise ValueError("--validator-account requires generated ML-DSA genesis")
+    return pairs
+
+
 def _collect_creation_validators(
     *,
     args: argparse.Namespace,
     base_dir: Path,
     bootstrap_name: str | None,
     validator_names: list[str],
+    accounts: dict[str, str],
 ) -> list[dict[str, object]]:
     validators: list[dict[str, object]] = []
     if not validator_names:
@@ -105,6 +139,7 @@ def _collect_creation_validators(
                 key_dir = (base_dir / key_dir).resolve()
             metadata_path = _write_validator_material_files(
                 out_dir=key_dir,
+                key_type=args.validator_key_type or "ed25519",
                 force=args.force,
             )
             validator_key_ref = _stringify_path_for_profile(
@@ -123,10 +158,17 @@ def _collect_creation_validators(
                 base_dir=base_dir,
             )
             validator_key_payload = read_json(validator_key_path)
+            supplied = _extract_priv_validator_key(validator_key_payload)["pub_key"]
+            if (
+                args.validator_key_type
+                and ValidatorSuite.from_json_key(supplied).comet_name != args.validator_key_type
+            ):
+                raise ValueError("referenced validator key type disagrees with the requested suite")
 
         validators.append(
             {
                 "name": validator_name,
+                "account_public_key": accounts.get(validator_name),
                 "moniker": (
                     args.moniker
                     if validator_name == bootstrap_name and args.moniker is not None
@@ -271,6 +313,11 @@ def _generate_creation_genesis(
     fee_policy: dict,
 ) -> tuple[dict, dict[str, object], Path]:
     """Write a local genesis signed by the founder; return its manifest reference."""
+    registry = read_json(args.account_registry) if args.account_registry else None
+    if registry is not None and (
+        not isinstance(registry, dict) or set(registry) != {"policy", "records"}
+    ):
+        raise ValueError("--account-registry requires public policy and records")
     founder_private_key = _load_founder_private_key(args) or _extract_validator_private_key_hex(
         validators[0]["validator_key_payload"]
     )
@@ -280,6 +327,7 @@ def _generate_creation_genesis(
         founder_private_key=founder_private_key,
         validators=validators,
         genesis_bundle=args.genesis_bundle,
+        **({"registry": registry} if registry is not None else {}),
         validator_constructor_overrides=validator_constructor_overrides,
         fee_policy=fee_policy,
     )
@@ -524,6 +572,13 @@ def _handle_network_create(args: argparse.Namespace) -> int:
         args, template=template, validator_constructor_overrides=overrides
     )
     bootstrap_name, validator_names = _collect_creation_validator_names(args, template=template)
+    accounts = _creation_accounts(args, validator_names)
+    if args.account_registry and (
+        args.genesis_source
+        or not validator_names
+        or not (args.generate_validator_key or args.validator_key_ref)
+    ):
+        raise ValueError("--account-registry requires generated local genesis")
     _validate_selection_mode_has_keys(
         args, validator_names=validator_names, validator_constructor_overrides=overrides
     )
@@ -547,6 +602,7 @@ def _handle_network_create(args: argparse.Namespace) -> int:
         base_dir=base_dir,
         bootstrap_name=bootstrap_name,
         validator_names=validator_names,
+        accounts=accounts,
     )
     genesis, genesis_build, generated_genesis_path = _resolve_creation_genesis(
         args,
@@ -635,7 +691,9 @@ def _join_node_image(args: argparse.Namespace, network: dict) -> tuple[str, str 
     )
 
 
-def _join_validator_key_ref(args: argparse.Namespace, base_dir: Path) -> str | None:
+def _join_validator_key_ref(
+    args: argparse.Namespace, base_dir: Path, network: dict, manifest_path: Path
+) -> str | None:
     if args.validator_key_ref is not None:
         return _stringify_path_for_profile(args.validator_key_ref, base_dir=base_dir)
     if not args.generate_validator_key:
@@ -643,7 +701,23 @@ def _join_validator_key_ref(args: argparse.Namespace, base_dir: Path) -> str | N
     key_dir = args.validator_key_dir or base_dir / "keys" / args.name
     if not key_dir.is_absolute():
         key_dir = (base_dir / key_dir).resolve()
-    metadata_path = _write_validator_material_files(out_dir=key_dir, force=args.force)
+    key_type = args.validator_key_type or "ed25519"
+    if network.get("genesis_sha256"):
+        genesis, _ = _resolve_effective_genesis_payload(
+            profile={},
+            network=network,
+            base_dir=base_dir,
+            manifest_path=manifest_path,
+            configs_dir=args.configs_dir,
+        )
+        setup = get_node_setup_module()
+        setup.verify_genesis_sha256(setup.genesis_sha256(genesis), network["genesis_sha256"])
+        key_type = ValidatorSuite.from_genesis(genesis).comet_name
+        if args.validator_key_type and args.validator_key_type != key_type:
+            raise ValueError("validator key type disagrees with the pinned genesis")
+    metadata_path = _write_validator_material_files(
+        out_dir=key_dir, key_type=key_type, force=args.force
+    )
     return _stringify_path_for_profile(metadata_path, base_dir=base_dir)
 
 
@@ -747,7 +821,7 @@ def _handle_network_join(args: argparse.Namespace) -> int:
         return 0
 
     node_image = _join_node_image(args, network)
-    validator_key_ref = _join_validator_key_ref(args, base_dir)
+    validator_key_ref = _join_validator_key_ref(args, base_dir, network, network_path)
     profile = _join_profile(
         args,
         template=template,

@@ -11,6 +11,7 @@ The external UX should stay smaller than the internal lifecycle.
 Primary commands:
 
 - `xian keys validator generate`
+- `xian keys validator prove`
 - `xian network template list`
 - `xian network template show`
 - `xian network create`
@@ -181,7 +182,7 @@ backend for the node's runtime state first and refuse to run while its runtime
 containers are up, even if the node processes are crash-looping. Stop the node
 with `xian node stop <name>` before restoring.
 
-The normal configured network snapshot flow accepts signed manifest version 2
+The normal configured network snapshot flow accepts signed manifest versions 2 (Ed25519) and 3 (ML-DSA-65)
 with `snapshot_kind: "full_node_store"`. The canonical `xian-abci` verifier binds
 chain/genesis, height, application hash, block hash, archive and unpacked sizes,
 and the full application/CometBFT checkpoint before publication. The archive
@@ -190,9 +191,15 @@ are preserved. `snapshot_signing_keys` is an explicit trusted-publisher
 boundary, not proof of replay from genesis. Legacy v1 manifests, unpinned raw or
 incomplete archives, and application-only SnapshotManager exports are rejected
 for node bootstrap; offline application import/export APIs remain separate.
-Existing explicitly trusted `expected_sha256` backend/recovery-plan input can
+On a classical home, explicitly trusted `expected_sha256` backend/recovery-plan input can
 instead authorize a raw full-store archive, subject to the same complete
 verification and resource limits. A self-declared archive hash is not trusted.
+
+A network list containing ML-DSA-65 pins sets the approved signer set. A
+profile can narrow that set. Pin every fresh recipient before a post-genesis
+registry upgrade. PQ pins, ML-DSA-65 validator genesis and account registry
+homes require signed v3 manifests. An independent archive checksum then binds
+a specific published checkpoint as well.
 
 `snapshot export` takes the same node context flags as restore plus required
 `--archive-output`, `--manifest-output`, `--snapshot-url` (the publication URL),
@@ -471,3 +478,41 @@ The current implementation already supports:
 The next implementation passes should focus on keeping this contract small and
 stable while expanding what sits behind it, especially richer canonical network
 metadata in `xian-configs`.
+
+
+## ML-DSA-65 validators
+
+Install the `xian-validator-key` binary built by the same pinned CometBFT 0.40.0
+image as your node. The helper receives private material over stdin. Generated
+FilePV and seed metadata are both private files, and either can sign votes.
+
+For a fresh network, pass `--validator-key-type ml_dsa_65`, one
+`--validator-account NAME=ADDRESS` for each named initial signer, and a
+separate `--founder-private-key-file`. Each address has 64 lowercase hex
+characters. To require hybrid authorization from the first transaction, pass
+`--account-registry PATH` containing the public `policy` object with
+`version` 2 and a positive `transition_chi`, and a `records` object keyed by
+account address. Pre-provision records for every funded address, founder,
+validator and reward recipient. Keep signing and recovery secrets outside
+that file. The CLI writes the resulting genesis hash to the network manifest.
+
+A joining operator who generates a key uses the suite in the manifest's
+pinned genesis. For an externally managed unpinned genesis, select its suite
+explicitly with `--validator-key-type`. Node initialization checks that the
+key matches the genesis suite before writing the home. Use an empty home for
+a new chain with a different suite.
+
+For enrollment after genesis, generate the key and produce the two public
+arguments for the validator account's signed `validators.register` call.
+
+```sh
+xian keys validator generate --validator-key-type ml_dsa_65 --out-dir ./keys/signer
+xian keys validator prove --key-file ./keys/signer/priv_validator_key.json \
+  --chain-id "$CHAIN_ID" --account "$MEMBER_ADDRESS"
+```
+
+A registered member keeps its consensus binding, including after exit so that
+evidence still resolves. To replace a consensus key, register a successor
+member, wait for its voting power to become effective and verify that it
+signs commits before retiring the old signer. Preserve each FilePV signing
+state across restarts and restores.
