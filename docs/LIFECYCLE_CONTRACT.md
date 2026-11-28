@@ -72,7 +72,8 @@ For registry nodes, status exposes the expected and observed `cometbft version`
 strings under `summary.cometbft_binary` when the backend is running. Health
 and live doctor fail if the observed build disagrees, or an explicitly requested
 timer build cannot be observed. Older backends can report an unverified stock
-build (`ok: null`). CometBFT RPC reports the upstream protocol version and
+build (`ok: null`). A live runtime without a configured release manifest also
+reports its observed version with `expected_version: null` and `ok: null`. CometBFT RPC reports the upstream protocol version and
 cannot distinguish these builds. The image digest anchors release identity.
 
 ## Internal Lifecycle Stages

@@ -21,7 +21,7 @@ TAGGED_SOURCE = {
 }
 
 
-def comet_release_fields(build: dict) -> dict[str, str]:
+def _validate_patch(build: dict) -> None:
     for key in build:
         if (
             key.startswith("cometbft_")
@@ -29,12 +29,6 @@ def comet_release_fields(build: dict) -> dict[str, str]:
             and ("patch" in key or "history" in key)
         ):
             raise ValueError(f"unsupported cometbft build field: {key}")
-    optional = {}
-    if "cometbft_source_commit" in build:
-        commit = build["cometbft_source_commit"]
-        if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
-            raise ValueError("cometbft_source_commit must be a lowercase 40-character hex string")
-        optional["cometbft_source_commit"] = commit
     if TIMER_FIELD in build:
         if build[TIMER_FIELD] != TIMER_SHA256 or any(
             build.get(k) != v for k, v in UPSTREAM_SOURCE.items()
@@ -42,31 +36,53 @@ def comet_release_fields(build: dict) -> dict[str, str]:
             raise ValueError(
                 f"{TIMER_FIELD} requires the approved timer patch and upstream source pins"
             )
+
+
+def comet_release_fields(build: dict) -> dict[str, str]:
+    _validate_patch(build)
+    optional = {}
+    if "cometbft_source_commit" in build:
+        commit = build["cometbft_source_commit"]
+        if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+            raise ValueError("cometbft_source_commit must be a lowercase 40-character hex string")
+        optional["cometbft_source_commit"] = commit
+    if TIMER_FIELD in build:
         optional[TIMER_FIELD] = TIMER_SHA256
     return optional
 
 
-def comet_binary_check(manifest: dict | None, observed: str | None) -> dict:
-    if not manifest:
-        return {}
-    build = manifest["build"]
+def _expected_version(build: dict) -> str | None:
     commit = build.get("cometbft_source_commit")
-    expected = None
     if commit == UPSTREAM_COMMIT:
-        expected = "0.39.0+" + commit
+        version = "0.39.0+" + commit
         if TIMER_FIELD in build:
-            expected += ".xian." + build[TIMER_FIELD]
-    elif not commit and all(build.get(k) == v for k, v in TAGGED_SOURCE.items()):
-        # This release built a tag archive without injecting a git hash.
-        expected = "0.39.0"
-    ok = None
+            version += ".xian." + build[TIMER_FIELD]
+        return version
+    if not commit and all(build.get(k) == v for k, v in TAGGED_SOURCE.items()):
+        # The tag archive was built without injecting the commit.
+        return "0.39.0"
+    return None
+
+
+def _version_matches(build: dict, expected: str | None, observed: str | None) -> bool | None:
     if not observed:
-        if TIMER_FIELD in build:
-            ok = False
-    elif expected:
-        ok = observed == expected
-    elif commit:
-        ok = observed.partition("+")[2] == commit
-    elif ".xian." in observed:
-        ok = False
-    return {"expected_version": expected, "observed_version": observed, "ok": ok}
+        return False if TIMER_FIELD in build else None
+    if expected:
+        return observed == expected
+    commit = build.get("cometbft_source_commit")
+    if commit:
+        return bool(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\+" + commit, observed))
+    # A bare version cannot identify a historical source archive.
+    if build and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", observed):
+        return False
+    return None
+
+
+def comet_binary_check(manifest: dict | None, observed: str | None) -> dict:
+    build = manifest["build"] if manifest else {}
+    expected = _expected_version(build)
+    return {
+        "expected_version": expected,
+        "observed_version": observed,
+        "ok": _version_matches(build, expected, observed),
+    }

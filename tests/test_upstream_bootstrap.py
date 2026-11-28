@@ -440,3 +440,40 @@ def test_node_health_checks_the_binary_not_the_rpc_version(
     args = SimpleNamespace(rpc_url="http://127.0.0.1:26657", skip_disk_check=True)
     assert node._handle_node_health(args) == exit_code
     assert json.loads(capsys.readouterr().out)["cometbft_binary"]["ok"] is (exit_code == 0)
+
+
+def test_observed_version_without_a_manifest_is_visible_as_unverified():
+    from xian_cli.commands.doctor import _doctor_backend_check
+
+    status = {
+        "initialized": True,
+        "backend_running": True,
+        "backend_status": {"cometbft_binary_version": PATCHED},
+    }
+    status["summary"] = node._summarize_node_status(status)
+    check = {"expected_version": None, "observed_version": PATCHED, "ok": None}
+    assert status["summary"]["cometbft_binary"] == check
+    assert _doctor_backend_check(status)["cometbft_binary"] == check
+
+
+@pytest.mark.parametrize(
+    "observed,ok",
+    [
+        ("0.45.0+" + "d" * 40, True),
+        ("0.45.0+" + "e" * 40, False),
+        ("wrong+" + "d" * 40, False),
+    ],
+)
+def test_unknown_upstream_commit_keeps_bounded_version_comparison(observed, ok):
+    from xian_cli.comet_release import comet_binary_check
+
+    assert comet_binary_check(release(), observed)["ok"] is ok
+
+
+def test_unknown_legacy_source_tag_keeps_bare_version_unverified():
+    from xian_cli.comet_release import comet_binary_check
+
+    manifest = release()
+    del manifest["build"]["cometbft_source_commit"]
+    assert comet_binary_check(manifest, "0.38.0")["ok"] is None
+    assert comet_binary_check(manifest, PATCHED)["ok"] is False

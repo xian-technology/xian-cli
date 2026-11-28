@@ -666,10 +666,9 @@ def _collect_node_health(args: argparse.Namespace) -> dict[str, object]:
             profile=profile,
         )
     manifest = _effective_node_release_manifest(profile, network)
-    if manifest:
-        payload["cometbft_binary"] = comet_binary_check(
-            manifest, payload.get("health", {}).get("cometbft_binary_version")
-        )
+    observed = payload.get("health", {}).get("cometbft_binary_version")
+    if manifest or observed:
+        payload["cometbft_binary"] = comet_binary_check(manifest, observed)
     return payload
 
 

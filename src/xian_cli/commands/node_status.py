@@ -141,9 +141,10 @@ def summarize_node_status(result: dict, *, block_age_seconds: Callable) -> dict:
         **_release_summary(result.get("node_release_manifest")),
         **_backend_summary(result.get("backend_status"), services),
     }
-    if result.get("backend_running") and result.get("node_release_manifest"):
+    observed = (result.get("backend_status") or {}).get("cometbft_binary_version")
+    if result.get("backend_running") and (result.get("node_release_manifest") or observed):
         summary["cometbft_binary"] = comet_binary_check(
-            result["node_release_manifest"], result["backend_status"].get("cometbft_binary_version")
+            result.get("node_release_manifest"), observed
         )
         if summary["cometbft_binary"]["ok"] is False:
             summary["state"] = "cometbft_build_mismatch"
