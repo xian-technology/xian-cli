@@ -155,3 +155,14 @@ def test_global_stop_proof_must_be_positive_and_bound_to_the_requested_home(
         node_context._require_stopped_node(
             stack_dir=tmp_path, home=tmp_path / "fresh", profile={"name": "node"}, network={}
         )
+
+
+def test_network_pq_snapshot_pins_cannot_be_replaced_by_a_node_profile():
+    pins = ["ml-dsa-65:" + value * 1952 for value in ("01", "02")]
+    network = {"snapshot_signing_keys": pins}
+    resolve = node_context._resolve_effective_snapshot_signing_keys
+    assert resolve(profile={}, network=network) == pins
+    assert resolve(profile={"snapshot_signing_keys": pins[:1]}, network=network) == pins[:1]
+    for bad in ("c" * 64, "ml-dsa-65:" + "03" * 1952):
+        with pytest.raises(ValueError, match="network.*snapshot"):
+            resolve(profile={"snapshot_signing_keys": [bad]}, network=network)

@@ -556,7 +556,9 @@ def build_parser() -> argparse.ArgumentParser:
     create_parser.add_argument(
         "--snapshot-signing-key",
         action="append",
-        help=("trusted Ed25519 public key for signed snapshot manifests; may be repeated"),
+        help=(
+            "trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"
+        ),
     )
     create_parser.add_argument(
         "--seed",
@@ -706,7 +708,9 @@ def build_parser() -> argparse.ArgumentParser:
     join_parser.add_argument(
         "--snapshot-signing-key",
         action="append",
-        help=("trusted Ed25519 public key for signed snapshot manifests; may be repeated"),
+        help=(
+            "trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable"
+        ),
     )
     join_parser.add_argument(
         "--init-node",
@@ -881,7 +885,7 @@ def build_parser() -> argparse.ArgumentParser:
     setup_node_parser.add_argument(
         "--snapshot-signing-key",
         action="append",
-        help="trusted Ed25519 public key for signed snapshot manifests; may be repeated",
+        help="trusted publisher pin (ml-dsa-65:<hex> or Ed25519 hex), repeatable",
     )
     setup_node_parser.add_argument(
         "--seed",

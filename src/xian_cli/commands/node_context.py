@@ -279,13 +279,14 @@ def _resolve_effective_snapshot_signing_keys(
     profile: dict,
     network: dict,
 ) -> list[str]:
-    profile_keys = profile.get("snapshot_signing_keys")
-    if isinstance(profile_keys, list) and profile_keys:
-        return list(profile_keys)
-    network_keys = network.get("snapshot_signing_keys")
-    if isinstance(network_keys, list):
-        return list(network_keys)
-    return []
+    network_keys = network.get("snapshot_signing_keys") or []
+    profile_keys = profile.get("snapshot_signing_keys") or []
+    if any(":" in key for key in network_keys):
+        if not all(key.startswith("ml-dsa-65:") for key in network_keys):
+            raise ValueError("network snapshot publishers must use a single supported suite")
+        if not set(profile_keys).issubset(network_keys):
+            raise ValueError("network PQ snapshot pins may only be narrowed by a node profile")
+    return list(profile_keys or network_keys)
 
 
 def _require_stopped_node(*, stack_dir: Path, home: Path, profile: dict, network: dict) -> None:

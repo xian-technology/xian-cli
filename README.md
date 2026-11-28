@@ -200,18 +200,21 @@ uv run xian snapshot export snapshot-source \
   --signing-key-file /private/publisher.key
 ```
 
-The signing file contains the publisher's 32-byte hexadecimal private key and
-uses mode `0600`. Export writes the archive and signed manifest locally; it
-does not upload them. It uses the profile's current node image for native
+For ML-DSA-65, run `python -m xian.snapshot_attestation /private/publisher.key`
+in the node Python environment on an offline publisher. Independently install the
+printed `ml-dsa-65:<public-key-hex>` pin in `snapshot_signing_keys`. The exporter
+reads the private, owner-only key file and writes a signed v3 manifest and local
+archive. Classic publishers can use an owner-only 32-byte Ed25519 seed in hex
+for v2 manifests. It uses the profile's current node image for native
 store inspection, so a host Go binary is not required. Both export and restore
 require a successful stopped-runtime status check; unknown status, paused or
 restarting containers are refused. A known-empty
 fresh home can be restored after its own genesis/configuration/keys are initialized.
 
-Existing `recovery apply` plans may supply an independently trusted archive
+On classical homes, existing `recovery apply` plans may supply an independently trusted archive
 SHA256 as a lower-level alternative to a signed manifest. The canonical verifier
 still requires complete full-store/genesis/application/native-history/resource
-checks; an archive's self-declared hash is not authorization. `--skip-stop`
+checks. A PQ pin, ML-DSA-65 consensus genesis or account registry requires a signed v3 manifest. A plan checksum then additionally pins one archive. `--skip-stop`
 skips issuing the stop command, not the stopped-runtime proof.
 
 Recovery plans keep an explicit manual incident policy: `target_height`,

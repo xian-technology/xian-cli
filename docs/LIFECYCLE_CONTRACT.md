@@ -181,7 +181,7 @@ backend for the node's runtime state first and refuse to run while its runtime
 containers are up, even if the node processes are crash-looping. Stop the node
 with `xian node stop <name>` before restoring.
 
-The normal configured network snapshot flow accepts signed manifest version 2
+The normal configured network snapshot flow accepts signed manifest versions 2 (Ed25519) and 3 (ML-DSA-65)
 with `snapshot_kind: "full_node_store"`. The canonical `xian-abci` verifier binds
 chain/genesis, height, application hash, block hash, archive and unpacked sizes,
 and the full application/CometBFT checkpoint before publication. The archive
@@ -190,9 +190,15 @@ are preserved. `snapshot_signing_keys` is an explicit trusted-publisher
 boundary, not proof of replay from genesis. Legacy v1 manifests, unpinned raw or
 incomplete archives, and application-only SnapshotManager exports are rejected
 for node bootstrap; offline application import/export APIs remain separate.
-Existing explicitly trusted `expected_sha256` backend/recovery-plan input can
+On a classical home, explicitly trusted `expected_sha256` backend/recovery-plan input can
 instead authorize a raw full-store archive, subject to the same complete
 verification and resource limits. A self-declared archive hash is not trusted.
+
+A network list containing ML-DSA-65 pins sets the approved signer set. A
+profile can narrow that set. Pin every fresh recipient before a post-genesis
+registry upgrade. PQ pins, ML-DSA-65 validator genesis and account registry
+homes require signed v3 manifests. An independent archive checksum then binds
+a specific published checkpoint as well.
 
 `snapshot export` takes the same node context flags as restore plus required
 `--archive-output`, `--manifest-output`, `--snapshot-url` (the publication URL),
