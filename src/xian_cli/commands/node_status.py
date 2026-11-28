@@ -141,7 +141,8 @@ def summarize_node_status(result: dict, *, block_age_seconds: Callable) -> dict:
         **_release_summary(result.get("node_release_manifest")),
         **_backend_summary(result.get("backend_status"), services),
     }
-    observed = (result.get("backend_status") or {}).get("cometbft_binary_version")
+    backend = result.get("backend_status")
+    observed = backend.get("cometbft_binary_version") if isinstance(backend, dict) else None
     if result.get("backend_running") and (result.get("node_release_manifest") or observed):
         summary["cometbft_binary"] = comet_binary_check(
             result.get("node_release_manifest"), observed

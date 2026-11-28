@@ -106,3 +106,13 @@ def test_status_requires_both_configs_and_skips_unconfigured_backend(
     assert result["rpc_checked"] is False
     backend.assert_not_called()
     fetch.assert_not_called()
+
+
+def test_status_preserves_backend_error_for_a_non_object_response():
+    result = {
+        "backend_checked": True,
+        "backend_error": "invalid response",
+        "initialized": True,
+        "backend_status": ["old incompatible backend"],
+    }
+    assert node._summarize_node_status(result)["state"] == "stopped"
