@@ -148,11 +148,6 @@ def _stack_runtime_profile_kwargs(
     dex_automation = (
         services.get("dex_automation") if isinstance(services.get("dex_automation"), dict) else {}
     )
-    shielded_relayer = (
-        services.get("shielded_relayer")
-        if isinstance(services.get("shielded_relayer"), dict)
-        else {}
-    )
     return {
         "node_image_mode": node_image_mode,
         "node_integrated_image": node_integrated_image,
@@ -172,64 +167,9 @@ def _stack_runtime_profile_kwargs(
         "dex_automation_host": str(dex_automation.get("host", "127.0.0.1")),
         "dex_automation_port": int(dex_automation.get("port", 38280)),
         "dex_automation_config": dex_automation.get("config"),
-        "shielded_relayer_enabled": bool(shielded_relayer.get("enabled")),
-        "shielded_relayer_host": str(shielded_relayer.get("host", "127.0.0.1")),
-        "shielded_relayer_port": int(shielded_relayer.get("port", 38180)),
         "app_metrics_host": app_metrics_host_address(profile),
         "app_metrics_port": app_metrics_host_port(profile),
     }
-
-
-def _network_shielded_relayer_endpoints(
-    network: dict[str, object] | None,
-) -> dict[str, object]:
-    relayers_raw = []
-    if isinstance(network, dict):
-        list_value = network.get("shielded_relayers")
-        if isinstance(list_value, list):
-            relayers_raw = [item for item in list_value if isinstance(item, dict)]
-    if not relayers_raw:
-        return {}
-    relayers = sorted(
-        relayers_raw,
-        key=lambda item: (
-            int(item.get("priority", 100)),
-            str(item.get("id", "")),
-            str(item.get("base_url", "")),
-        ),
-    )
-    catalog: list[dict[str, object]] = []
-    for relayer in relayers:
-        base_url = relayer.get("base_url")
-        if not isinstance(base_url, str) or not base_url:
-            continue
-        normalized_base = base_url.rstrip("/")
-        catalog.append(
-            {
-                "id": relayer.get("id"),
-                "base_url": normalized_base,
-                "auth_scheme": relayer.get("auth_scheme"),
-                "public_info": relayer.get("public_info"),
-                "public_quote": relayer.get("public_quote"),
-                "public_job_lookup": relayer.get("public_job_lookup"),
-                "priority": relayer.get("priority", 100),
-                "submission_kinds": relayer.get("submission_kinds", []),
-                "endpoints": {
-                    "shielded_relayer": normalized_base,
-                    "shielded_relayer_info": f"{normalized_base}/v1/info",
-                    "shielded_relayer_metrics": f"{normalized_base}/metrics",
-                    "shielded_relayer_quote": f"{normalized_base}/v1/quote",
-                    "shielded_relayer_jobs": f"{normalized_base}/v1/jobs",
-                },
-            }
-        )
-    if not catalog:
-        return {}
-    primary = catalog[0]
-    endpoints = dict(primary["endpoints"])
-    endpoints["shielded_relayer_primary_id"] = str(primary.get("id") or "")
-    endpoints["shielded_relayers"] = catalog
-    return endpoints
 
 
 def _resolve_node_image_settings(

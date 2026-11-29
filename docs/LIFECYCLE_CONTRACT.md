@@ -57,6 +57,13 @@ before overwriting it, and startup validates it before launching the runtime,
 including with `--skip-health-check`. `node health` and `doctor` report invalid
 or unreadable configuration under `cometbft_config` and exit nonzero.
 
+Generated service profiles omit `shielded_relayer`. A historical service entry
+with boolean `enabled: false` is discarded on load. The operator CLI rejects
+enabled or malformed relay services and nonempty `shielded_relayers` discovery
+lists. Node endpoints and runtime requests expose only current services.
+Historical networks require their pinned software. New local private-payment
+networks distribute a materialized genesis with the pool ID and feature state.
+
 Generated profiles omit `advanced.statesync`. Existing profiles can omit the
 section or include a legacy object with `enabled` absent or set to `false`.
 Recognized legacy trust settings are ignored. Health and doctor report enabled

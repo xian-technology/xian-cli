@@ -36,9 +36,6 @@ BACKEND_OPTION_KEYS = (
     ("dex_automation_host", "dex_automation_host"),
     ("dex_automation_port", "dex_automation_port"),
     ("dex_automation_config", "dex_automation_config"),
-    ("shielded_relayer_enabled", "shielded_relayer"),
-    ("shielded_relayer_host", "shielded_relayer_host"),
-    ("shielded_relayer_port", "shielded_relayer_port"),
     ("wait_for_health", "wait_for_health"),
     ("rpc_timeout_seconds", "rpc_timeout_seconds"),
     ("rpc_url", "rpc_url"),
@@ -238,9 +235,6 @@ def run_backend_command(
     dex_automation_host: str | None = None,
     dex_automation_port: int | None = None,
     dex_automation_config: str | None = None,
-    shielded_relayer_enabled: bool = False,
-    shielded_relayer_host: str | None = None,
-    shielded_relayer_port: int | None = None,
     app_metrics_host: str | None = None,
     app_metrics_port: int | None = None,
     wait_for_health: bool | None = None,
@@ -319,9 +313,6 @@ class StackRuntimeOptions:
     dex_automation_host: str = "127.0.0.1"
     dex_automation_port: int = 38280
     dex_automation_config: str | None = None
-    shielded_relayer_enabled: bool = False
-    shielded_relayer_host: str = "127.0.0.1"
-    shielded_relayer_port: int = 38180
     # Published host address and port for the node's app metrics; None keeps the
     # stack default (127.0.0.1:9108).
     app_metrics_host: str | None = None

@@ -26,9 +26,6 @@
           },
           "dex_automation": {
             "enabled": true
-          },
-          "shielded_relayer": {
-            "enabled": true
           }
         }
       },
@@ -66,9 +63,7 @@
         "intentkit_reachable": true,
         "intentkit_api_reachable": true,
         "dex_automation_running": true,
-        "dex_automation_reachable": true,
-        "shielded_relayer_running": true,
-        "shielded_relayer_reachable": true
+        "dex_automation_reachable": true
       },
       "node_release_manifest": {
         "components": {
@@ -109,9 +104,6 @@
           },
           "dex_automation": {
             "enabled": true
-          },
-          "shielded_relayer": {
-            "enabled": true
           }
         }
       },
@@ -149,9 +141,7 @@
         "intentkit_reachable": true,
         "intentkit_api_reachable": true,
         "dex_automation_running": true,
-        "dex_automation_reachable": true,
-        "shielded_relayer_running": true,
-        "shielded_relayer_reachable": true
+        "dex_automation_reachable": true
       },
       "node_release_manifest": {
         "components": {
@@ -192,9 +182,6 @@
           },
           "dex_automation": {
             "enabled": true
-          },
-          "shielded_relayer": {
-            "enabled": true
           }
         }
       },
@@ -232,9 +219,7 @@
         "intentkit_reachable": true,
         "intentkit_api_reachable": true,
         "dex_automation_running": true,
-        "dex_automation_reachable": true,
-        "shielded_relayer_running": true,
-        "shielded_relayer_reachable": true
+        "dex_automation_reachable": true
       },
       "node_release_manifest": {
         "components": {
@@ -275,9 +260,6 @@
           },
           "dex_automation": {
             "enabled": true
-          },
-          "shielded_relayer": {
-            "enabled": true
           }
         }
       },
@@ -315,9 +297,7 @@
         "intentkit_reachable": true,
         "intentkit_api_reachable": true,
         "dex_automation_running": true,
-        "dex_automation_reachable": true,
-        "shielded_relayer_running": true,
-        "shielded_relayer_reachable": true
+        "dex_automation_reachable": true
       },
       "node_release_manifest": {
         "components": {
@@ -379,9 +359,7 @@
         "intentkit_reachable": true,
         "intentkit_api_reachable": true,
         "dex_automation_running": true,
-        "dex_automation_reachable": true,
-        "shielded_relayer_running": true,
-        "shielded_relayer_reachable": true
+        "dex_automation_reachable": true
       },
       "node_release_manifest": {
         "components": {
@@ -422,9 +400,6 @@
           },
           "dex_automation": {
             "enabled": true
-          },
-          "shielded_relayer": {
-            "enabled": true
           }
         }
       },
@@ -458,7 +433,6 @@
       "intentkit_enabled": true,
       "intentkit_network_id": "local",
       "dex_automation_enabled": true,
-      "shielded_relayer_enabled": true,
       "backend_running": true,
       "rpc_reachable": true,
       "rpc_height": "42",
@@ -495,8 +469,6 @@
       "intentkit_api_reachable": true,
       "dex_automation_running": true,
       "dex_automation_reachable": true,
-      "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true,
       "cometbft_binary": {
         "expected_version": null,
         "observed_version": null,
@@ -513,7 +485,6 @@
       "intentkit_enabled": true,
       "intentkit_network_id": "local",
       "dex_automation_enabled": true,
-      "shielded_relayer_enabled": true,
       "backend_running": false,
       "rpc_reachable": false,
       "rpc_height": "42",
@@ -549,9 +520,7 @@
       "intentkit_reachable": true,
       "intentkit_api_reachable": true,
       "dex_automation_running": true,
-      "dex_automation_reachable": true,
-      "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true
+      "dex_automation_reachable": true
     },
     "stopped": {
       "state": "stopped",
@@ -563,7 +532,6 @@
       "intentkit_enabled": true,
       "intentkit_network_id": "local",
       "dex_automation_enabled": true,
-      "shielded_relayer_enabled": true,
       "backend_running": false,
       "rpc_reachable": false,
       "rpc_height": "42",
@@ -599,9 +567,7 @@
       "intentkit_reachable": true,
       "intentkit_api_reachable": true,
       "dex_automation_running": true,
-      "dex_automation_reachable": true,
-      "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true
+      "dex_automation_reachable": true
     },
     "rpc_unreachable": {
       "state": "rpc_unreachable",
@@ -613,7 +579,6 @@
       "intentkit_enabled": true,
       "intentkit_network_id": "local",
       "dex_automation_enabled": true,
-      "shielded_relayer_enabled": true,
       "backend_running": true,
       "rpc_reachable": false,
       "rpc_height": "42",
@@ -650,8 +615,6 @@
       "intentkit_api_reachable": true,
       "dex_automation_running": true,
       "dex_automation_reachable": true,
-      "shielded_relayer_running": true,
-      "shielded_relayer_reachable": true,
       "cometbft_binary": {
         "expected_version": null,
         "observed_version": null,
@@ -668,7 +631,6 @@
       "intentkit_enabled": false,
       "intentkit_network_id": null,
       "dex_automation_enabled": false,
-      "shielded_relayer_enabled": false,
       "backend_running": null,
       "rpc_reachable": null,
       "rpc_height": null,
@@ -690,7 +652,6 @@
       "intentkit_enabled": false,
       "intentkit_network_id": null,
       "dex_automation_enabled": false,
-      "shielded_relayer_enabled": false,
       "backend_running": true,
       "rpc_reachable": true,
       "rpc_height": "42",
@@ -734,7 +695,6 @@
       "intentkit_enabled": true,
       "intentkit_network_id": "local",
       "dex_automation_enabled": true,
-      "shielded_relayer_enabled": true,
       "backend_running": true,
       "rpc_reachable": true,
       "rpc_height": "42",

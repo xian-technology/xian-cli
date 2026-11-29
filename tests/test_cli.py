@@ -799,11 +799,6 @@ class SetupNodeCommandTests(unittest.TestCase):
                         "38281",
                         "--dex-automation-config",
                         "/tmp/dex-automation.yaml",
-                        "--enable-shielded-relayer",
-                        "--shielded-relayer-host",
-                        "0.0.0.0",
-                        "--shielded-relayer-port",
-                        "38181",
                         "--no-start",
                         "--yes",
                     ]
@@ -821,9 +816,6 @@ class SetupNodeCommandTests(unittest.TestCase):
                     "dex_automation_host": "0.0.0.0",
                     "dex_automation_port": 38281,
                     "dex_automation_config": "/tmp/dex-automation.yaml",
-                    "enable_shielded_relayer": True,
-                    "shielded_relayer_host": "0.0.0.0",
-                    "shielded_relayer_port": 38181,
                 },
             )
             profile = json.loads(
@@ -839,9 +831,6 @@ class SetupNodeCommandTests(unittest.TestCase):
                 profile["services"]["dex_automation"]["config"],
                 "/tmp/dex-automation.yaml",
             )
-            self.assertTrue(profile["services"]["shielded_relayer"]["enabled"])
-            self.assertEqual(profile["services"]["shielded_relayer"]["host"], "0.0.0.0")
-            self.assertEqual(profile["services"]["shielded_relayer"]["port"], 38181)
 
     def test_setup_node_no_start_sidecar_matrix_writes_expected_profile(self) -> None:
         scenarios = [
@@ -865,7 +854,6 @@ class SetupNodeCommandTests(unittest.TestCase):
                         "api_port": 39080,
                     },
                     "dex_automation": {"enabled": False},
-                    "shielded_relayer": {"enabled": False},
                 },
             },
             {
@@ -886,21 +874,6 @@ class SetupNodeCommandTests(unittest.TestCase):
                         "port": 39280,
                         "config": "/tmp/xian-dex-automation.yaml",
                     },
-                    "shielded_relayer": {"enabled": False},
-                },
-            },
-            {
-                "name": "shielded-relayer",
-                "preset": "dev",
-                "flags": [
-                    "--enable-shielded-relayer",
-                    "--shielded-relayer-port",
-                    "39180",
-                ],
-                "services": {
-                    "intentkit": {"enabled": False},
-                    "dex_automation": {"enabled": False},
-                    "shielded_relayer": {"enabled": True, "port": 39180},
                 },
             },
             {
@@ -913,15 +886,11 @@ class SetupNodeCommandTests(unittest.TestCase):
                     "--enable-dex-automation",
                     "--dex-automation-port",
                     "39281",
-                    "--enable-shielded-relayer",
-                    "--shielded-relayer-port",
-                    "39181",
                 ],
                 "services": {
                     "bds": {"enabled": True},
                     "intentkit": {"enabled": True, "network_id": "xian-localnet"},
                     "dex_automation": {"enabled": True, "port": 39281},
-                    "shielded_relayer": {"enabled": True, "port": 39181},
                 },
             },
         ]
@@ -2103,7 +2072,6 @@ class NetworkManifestTests(unittest.TestCase):
                             "genesis_time": ("2026-03-30T00:00:00.000000Z"),
                         },
                         node_image_mode="local_build",
-                        shielded_relayers=[],
                         privacy_artifact_catalog={
                             "path": "./privacy/artifacts.json",
                             "sha256": "a" * 64,
@@ -5662,9 +5630,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
             stream_stderr=True,
@@ -5707,9 +5672,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
             stream_stderr=True,
@@ -5754,9 +5716,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
         )
@@ -5802,9 +5761,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
         )
@@ -5848,9 +5804,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
         )
@@ -5893,9 +5846,6 @@ class RuntimeHelperTests(unittest.TestCase):
             dex_automation_host="127.0.0.1",
             dex_automation_port=38280,
             dex_automation_config=None,
-            shielded_relayer_enabled=False,
-            shielded_relayer_host="127.0.0.1",
-            shielded_relayer_port=38180,
             app_metrics_host=None,
             app_metrics_port=None,
             rpc_url="http://127.0.0.1:26657/status",
@@ -5939,11 +5889,6 @@ class RuntimeHelperTests(unittest.TestCase):
             "port": 38000,
             "api_port": 38080,
         }
-        services["shielded_relayer"] = {
-            "enabled": True,
-            "host": "[2001:db8::6]",
-            "port": 38180,
-        }
         profile = {"services": services}
 
         endpoints = _fallback_node_endpoints(
@@ -5963,10 +5908,6 @@ class RuntimeHelperTests(unittest.TestCase):
         self.assertEqual(endpoints["dashboard"], "http://[2001:db8::5]:18080")
         self.assertEqual(endpoints["intentkit"], "http://[::1]:38000")
         self.assertEqual(endpoints["intentkit_api"], "http://[::1]:38080")
-        self.assertEqual(
-            endpoints["shielded_relayer"],
-            "http://[2001:db8::6]:38180",
-        )
 
     def test_fallback_node_endpoints_displays_ipv6_wildcard_as_loopback(self) -> None:
         services = _services_payload(
@@ -6026,9 +5967,6 @@ class RuntimeHelperTests(unittest.TestCase):
                 dex_automation_host="0.0.0.0",
                 dex_automation_port=39123,
                 dex_automation_config="/tmp/dex.yaml",
-                shielded_relayer_enabled=True,
-                shielded_relayer_host="0.0.0.0",
-                shielded_relayer_port=39180,
             )
 
         self.assertTrue(result["ok"])
@@ -6041,9 +5979,6 @@ class RuntimeHelperTests(unittest.TestCase):
         self.assertEqual(request["options"]["dex_automation_host"], "0.0.0.0")
         self.assertEqual(request["options"]["dex_automation_port"], 39123)
         self.assertEqual(request["options"]["dex_automation_config"], "/tmp/dex.yaml")
-        self.assertTrue(request["options"]["shielded_relayer"])
-        self.assertEqual(request["options"]["shielded_relayer_host"], "0.0.0.0")
-        self.assertEqual(request["options"]["shielded_relayer_port"], 39180)
 
     def test_run_backend_command_can_stream_backend_stderr(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -6179,7 +6114,6 @@ class ConfigRepoTests(unittest.TestCase):
         self.assertFalse(profile["services"]["monitoring"]["enabled"])
         self.assertFalse(profile["services"]["intentkit"]["enabled"])
         self.assertFalse(profile["services"]["dex_automation"]["enabled"])
-        self.assertFalse(profile["services"]["shielded_relayer"]["enabled"])
         self.assertFalse({"tx_fee_mode", "max_tx_chi", "max_block_chi"} & set(profile))
         self.assertEqual(
             profile["advanced"]["metrics"]["host"],

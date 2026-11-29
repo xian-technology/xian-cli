@@ -29,7 +29,6 @@ _SERVICE_STATUS_FIELDS = {
         "intentkit_api_reachable",
     ),
     "dex_automation_enabled": ("dex_automation_running", "dex_automation_reachable"),
-    "shielded_relayer_enabled": ("shielded_relayer_running", "shielded_relayer_reachable"),
 }
 
 
@@ -39,7 +38,6 @@ def profile_service_summary(profile: dict) -> dict[str, object]:
     monitoring = service_config(profile, "monitoring")
     intentkit = service_config(profile, "intentkit")
     dex_automation = service_config(profile, "dex_automation")
-    shielded_relayer = service_config(profile, "shielded_relayer")
     return {
         "bds_enabled": bool(bds.get("enabled")),
         "dashboard_enabled": bool(dashboard.get("enabled")),
@@ -47,7 +45,6 @@ def profile_service_summary(profile: dict) -> dict[str, object]:
         "intentkit_enabled": bool(intentkit.get("enabled")),
         "intentkit_network_id": intentkit.get("network_id"),
         "dex_automation_enabled": bool(dex_automation.get("enabled")),
-        "shielded_relayer_enabled": bool(shielded_relayer.get("enabled")),
     }
 
 

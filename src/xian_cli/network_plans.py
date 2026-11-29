@@ -423,42 +423,6 @@ def build_profile_runtime_fields(
         default=_service_template_value(template, "dex_automation", "config", None),
         runtime_only=True,
     )
-    services["shielded_relayer"]["enabled"] = _profile_field_value(
-        args,
-        template,
-        runtime_services=runtime_services,
-        field_name="services.shielded_relayer.enabled",
-        arg_name="enable_shielded_relayer",
-        template_key="unused",
-        default=_service_template_value(
-            template, "shielded_relayer", "enabled", DEFAULT_SERVICES["shielded_relayer"]["enabled"]
-        ),
-        runtime_only=True,
-    )
-    services["shielded_relayer"]["host"] = _profile_field_value(
-        args,
-        template,
-        runtime_services=runtime_services,
-        field_name="services.shielded_relayer.host",
-        arg_name="shielded_relayer_host",
-        template_key="unused",
-        default=_service_template_value(
-            template, "shielded_relayer", "host", DEFAULT_SERVICES["shielded_relayer"]["host"]
-        ),
-        runtime_only=True,
-    )
-    services["shielded_relayer"]["port"] = _profile_field_value(
-        args,
-        template,
-        runtime_services=runtime_services,
-        field_name="services.shielded_relayer.port",
-        arg_name="shielded_relayer_port",
-        template_key="unused",
-        default=_service_template_value(
-            template, "shielded_relayer", "port", DEFAULT_SERVICES["shielded_relayer"]["port"]
-        ),
-        runtime_only=True,
-    )
     fields["services"] = services
     advanced = deepcopy(DEFAULT_ADVANCED_RUNTIME)
     if template is not None and isinstance(template.get("advanced"), Mapping):

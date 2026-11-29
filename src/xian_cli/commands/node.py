@@ -12,7 +12,6 @@ from xian_cli.commands.common import (
     _block_age_seconds,
     _effective_node_image_config,
     _effective_node_release_manifest,
-    _network_shielded_relayer_endpoints,
     _stack_runtime_profile_kwargs,
 )
 from xian_cli.commands.node_context import (
@@ -380,7 +379,6 @@ def _fallback_node_endpoints(
     *,
     rpc_status_url: str,
     profile: NodeProfile,
-    network: dict[str, object] | None = None,
 ) -> dict[str, str]:
     rpc_status_url = _display_endpoint_url(rpc_status_url)
     base_url = _rpc_base_url(rpc_status_url)
@@ -403,7 +401,6 @@ def _fallback_node_endpoints(
     dashboard = _service_config(profile, "dashboard")
     monitoring = _service_config(profile, "monitoring")
     intentkit = _service_config(profile, "intentkit")
-    shielded_relayer = _service_config(profile, "shielded_relayer")
     if bool(dashboard.get("enabled")):
         dashboard_port = int(dashboard.get("port", 8080))
         dashboard_url = _endpoint_url(
@@ -428,20 +425,6 @@ def _fallback_node_endpoints(
         endpoints["intentkit"] = frontend_url
         endpoints["intentkit_api"] = api_url
         endpoints["intentkit_api_health"] = f"{api_url}/health"
-    if bool(shielded_relayer.get("enabled")):
-        relayer_port = int(shielded_relayer.get("port", 38180))
-        relayer_url = _endpoint_url(
-            host=str(shielded_relayer.get("host", "127.0.0.1")),
-            port=relayer_port,
-        )
-        endpoints["shielded_relayer"] = relayer_url
-        endpoints["shielded_relayer_health"] = f"{relayer_url}/health"
-        endpoints["shielded_relayer_info"] = f"{relayer_url}/v1/info"
-        endpoints["shielded_relayer_metrics"] = f"{relayer_url}/metrics"
-        endpoints["shielded_relayer_quote"] = f"{relayer_url}/v1/quote"
-        endpoints["shielded_relayer_jobs"] = f"{relayer_url}/v1/jobs"
-    else:
-        endpoints.update(_network_shielded_relayer_endpoints(network))
     return endpoints
 
 
@@ -482,7 +465,6 @@ def _collect_node_endpoints(args: argparse.Namespace) -> dict[str, object]:
     payload["endpoints"] = _fallback_node_endpoints(
         rpc_status_url=rpc_status_url,
         profile=profile,
-        network=network,
     )
     return payload
 

@@ -35,11 +35,6 @@ SUPPORTED_INTENTKIT_NETWORK_IDS = {
     "xian-mainnet",
     "xian-localnet",
 }
-SUPPORTED_SHIELDED_RELAYER_AUTH_SCHEMES = {"none", "bearer"}
-SUPPORTED_SHIELDED_RELAYER_SUBMISSION_KINDS = {
-    "shielded_note_relay_transfer",
-    "shielded_command",
-}
 SUPPORTED_SHIELDED_HISTORY_COMPATIBILITY = {
     "best_effort",
     "versioned",
@@ -67,7 +62,7 @@ SUPPORTED_TX_FEE_MODES = {
 }
 DEFAULT_TX_FEE_MODE = "paid_metered"
 SUPPORTED_RECOVERY_ARTIFACT_KINDS = {"snapshot_url"}
-SUPPORTED_RUNTIME_FEATURES = {"zk"}
+SUPPORTED_RUNTIME_FEATURES = {"zk", "matrict"}
 
 DEFAULT_P2P = {
     "seeds": [],
@@ -120,11 +115,6 @@ DEFAULT_SERVICES = {
         "host": "127.0.0.1",
         "port": 38280,
         "config": None,
-    },
-    "shielded_relayer": {
-        "enabled": False,
-        "host": "127.0.0.1",
-        "port": 38180,
     },
 }
 
@@ -433,74 +423,6 @@ def _normalize_node_release_manifest(
     }
 
 
-def _normalize_shielded_relayer_entry(
-    payload: dict,
-    key: str,
-    *,
-    default_id: str,
-) -> dict:
-    if not isinstance(payload, dict):
-        raise ValueError(f"{key} must be an object")
-    submission_kinds = _require_str_list(payload, "submission_kinds")
-    if submission_kinds:
-        invalid_kinds = sorted(set(submission_kinds) - SUPPORTED_SHIELDED_RELAYER_SUBMISSION_KINDS)
-        if invalid_kinds:
-            raise ValueError(f"{key}.submission_kinds contains unsupported values: {invalid_kinds}")
-    return {
-        "id": _require_optional_str(payload, "id") or default_id,
-        "base_url": _require_str(payload, "base_url"),
-        "auth_scheme": _require_optional_choice(
-            payload,
-            "auth_scheme",
-            supported=SUPPORTED_SHIELDED_RELAYER_AUTH_SCHEMES,
-            default="none",
-        )
-        or "none",
-        "public_info": _require_bool(payload, "public_info", default=True),
-        "public_quote": _require_bool(payload, "public_quote", default=False),
-        "public_job_lookup": _require_bool(payload, "public_job_lookup", default=False),
-        "priority": _require_non_negative_int(payload, "priority", default=100),
-        "submission_kinds": (
-            submission_kinds
-            if submission_kinds
-            else sorted(SUPPORTED_SHIELDED_RELAYER_SUBMISSION_KINDS)
-        ),
-    }
-
-
-def _normalize_shielded_relayers_manifest(
-    payload: dict,
-) -> list[dict]:
-    relayers_raw = payload.get("shielded_relayers")
-    if relayers_raw is None:
-        return []
-    if not isinstance(relayers_raw, list):
-        raise ValueError("shielded_relayers must be a list when provided")
-    relayers = [
-        _normalize_shielded_relayer_entry(
-            item,
-            f"shielded_relayers[{index}]",
-            default_id=f"relayer-{index + 1}",
-        )
-        for index, item in enumerate(relayers_raw)
-    ]
-    seen_ids: set[str] = set()
-    for relayer in relayers:
-        relayer_id = relayer["id"]
-        if relayer_id in seen_ids:
-            raise ValueError(f"shielded_relayers contains duplicate id: {relayer_id}")
-        seen_ids.add(relayer_id)
-    sorted_relayers = sorted(
-        relayers,
-        key=lambda item: (
-            int(item["priority"]),
-            str(item["id"]),
-            str(item["base_url"]),
-        ),
-    )
-    return sorted_relayers
-
-
 def _normalize_privacy_artifact_catalog(
     payload: dict,
     key: str,
@@ -790,6 +712,15 @@ def _normalize_services(
     intentkit_network_id_default: str | None = None,
 ) -> dict:
     services_input = payload.get("services")
+    if isinstance(services_input, dict) and "shielded_relayer" in services_input:
+        legacy = services_input["shielded_relayer"]
+        if not isinstance(legacy, dict) or legacy.get("enabled") is not False:
+            raise ValueError("shielded_relayer was retired; remove it from the node profile")
+        _reject_unknown_fields(
+            legacy, allowed={"enabled", "host", "port"}, label="services.shielded_relayer"
+        )
+        services_input = services_input.copy()
+        del services_input["shielded_relayer"]
     _reject_unknown_object_fields(
         services_input,
         allowed=set(DEFAULT_SERVICES),
@@ -811,7 +742,6 @@ def _normalize_services(
         intentkit_defaults["network_id"] = intentkit_network_id_default
     intentkit = _merge_defaults(intentkit_defaults, raw.get("intentkit"))
     dex = _merge_defaults(DEFAULT_SERVICES["dex_automation"], raw.get("dex_automation"))
-    relayer = _merge_defaults(DEFAULT_SERVICES["shielded_relayer"], raw.get("shielded_relayer"))
     return {
         "bds": _normalize_bds_service(raw.get("bds") or {}, "services.bds"),
         "dashboard": {
@@ -851,15 +781,6 @@ def _normalize_services(
             "host": _require_str(dex, "host"),
             "port": _require_port(dex, "port", default=DEFAULT_SERVICES["dex_automation"]["port"]),
             "config": _require_optional_str(dex, "config"),
-        },
-        "shielded_relayer": {
-            "enabled": _require_bool(
-                relayer, "enabled", default=DEFAULT_SERVICES["shielded_relayer"]["enabled"]
-            ),
-            "host": _require_str(relayer, "host"),
-            "port": _require_port(
-                relayer, "port", default=DEFAULT_SERVICES["shielded_relayer"]["port"]
-            ),
         },
     }
 
@@ -976,7 +897,10 @@ def normalize_network_manifest(payload: dict) -> dict:
         },
         label="network manifest",
     )
-    shielded_relayers = _normalize_shielded_relayers_manifest(payload)
+    if payload.get("shielded_relayers") not in (None, []):
+        raise ValueError(
+            "shielded_relayers discovery was retired; use the archived release for this manifest"
+        )
 
     node_image_mode, node_integrated_image = _validate_node_image_config(
         mode=_require_node_image_mode(payload, "node_image_mode"),
@@ -997,7 +921,6 @@ def normalize_network_manifest(payload: dict) -> dict:
         "block_policy_interval": _require_block_policy_interval(payload, "block_policy_interval"),
         "node_image_mode": node_image_mode,
         "node_integrated_image": node_integrated_image,
-        "shielded_relayers": shielded_relayers,
         "privacy_artifact_catalog": _normalize_privacy_artifact_catalog(
             payload, "privacy_artifact_catalog"
         ),
@@ -1316,7 +1239,6 @@ class NetworkManifest:
     genesis_build: dict | None = None
     node_image_mode: str = "local_build"
     node_integrated_image: str | None = None
-    shielded_relayers: list[dict] = field(default_factory=list)
     privacy_artifact_catalog: dict | None = None
     shielded_history_policy: dict | None = None
     privacy_submission_policy: dict | None = None
