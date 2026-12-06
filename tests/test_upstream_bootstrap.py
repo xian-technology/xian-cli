@@ -112,12 +112,14 @@ def test_ordinary_legacy_provenance_and_disabled_config_remain_usable(tmp_path):
     }
 
 
-def test_disabled_legacy_profile_settings_are_dropped(tmp_path):
+@pytest.mark.parametrize("section", ["statesync", "pending_nonce"])
+def test_retired_advanced_profile_fields_are_rejected(tmp_path, section):
     p = profile()
-    p["advanced"] = {"statesync": {"enabled": False, "trust_height": 42}}
+    p["advanced"] = {section: {"enabled": False}}
     path = tmp_path / "p.json"
     write_json(path, p)
-    assert "statesync" not in read_node_profile(path)["advanced"]
+    with pytest.raises(ValueError, match=rf"advanced.*{section}"):
+        read_node_profile(path)
 
 
 def test_enabled_rendered_state_sync_refuses_even_complete_trust_settings(tmp_path):
@@ -209,10 +211,9 @@ def test_invalid_cometbft_config_fails_health_and_doctor(tmp_path, monkeypatch, 
         _doctor_cometbft_config_check({"home": str(tmp_path)})
 
 
-@pytest.mark.parametrize("legacy", [{"enabled": True}, {"enabled": 0}, [], None])
-def test_unsupported_profile_can_still_be_recovered(tmp_path, monkeypatch, capsys, legacy):
+def test_health_and_doctor_report_retired_profile_settings(tmp_path, monkeypatch, capsys):
     p = profile()
-    p["advanced"] = {"statesync": legacy}
+    p["advanced"] = {"statesync": {"enabled": False}}
     p["home"] = str(tmp_path / "home")
     write_config(Path(p["home"]), enabled=False)
     write_json(tmp_path / "nodes/node.json", p)
@@ -226,43 +227,9 @@ def test_unsupported_profile_can_still_be_recovered(tmp_path, monkeypatch, capsy
         },
     )
     common_args = ["node", "--base-dir", str(tmp_path), "--stack-dir", str(tmp_path)]
-    backend = Mock(return_value={"ok": True})
-    monkeypatch.setattr(node, "stop_xian_stack_node", backend)
-    monkeypatch.setattr(node, "get_xian_stack_node_status", Mock(return_value={}))
-    monkeypatch.setattr(node, "get_xian_stack_node_endpoints", Mock(return_value={}))
-    monkeypatch.setattr(node, "_require_stopped_node", Mock())
-    export = Mock(return_value={})
-    monkeypatch.setattr(node, "run_backend_command", export)
-    restore = Mock(return_value={})
-    monkeypatch.setattr(node, "_restore_snapshot", restore)
     from xian_cli.cli import main
 
-    assert main(["node", "stop", *common_args]) == 0
-    backend.assert_called_once()
-    assert main(["node", "status", *common_args, "--skip-rpc"]) == 0
-    assert main(["node", "endpoints", *common_args]) == 0
-    assert main(["snapshot", "restore", *common_args]) == 0
-    restore.assert_called_once()
-    assert (
-        main(
-            [
-                "snapshot",
-                "export",
-                *common_args,
-                "--archive-output",
-                str(tmp_path / "snapshot.tar.gz"),
-                "--manifest-output",
-                str(tmp_path / "snapshot.json"),
-                "--snapshot-url",
-                "https://example.invalid/snapshot.tar.gz",
-                "--signing-key-file",
-                str(tmp_path / "publisher-key"),
-            ]
-        )
-        == 0
-    )
-    export.assert_called_once()
-    with pytest.raises(ValueError, match="P2P application state sync|advanced.statesync"):
+    with pytest.raises(ValueError, match=r"advanced.*statesync"):
         main(["node", "start", *common_args])
 
     monkeypatch.setattr(node, "get_xian_stack_node_health", Mock(return_value={}))

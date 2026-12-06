@@ -246,7 +246,6 @@ def _handle_node_stop(args: argparse.Namespace) -> int:
         profile_arg=args.profile,
         network_arg=args.network,
         configs_dir=args.configs_dir,
-        ignore_legacy_state_sync=True,
     )
 
     stack_dir = resolve_stack_dir(
@@ -279,7 +278,6 @@ def _resolve_node_context(args: argparse.Namespace) -> dict[str, object]:
         profile_arg=args.profile,
         network_arg=args.network,
         configs_dir=args.configs_dir,
-        ignore_legacy_state_sync=True,
     )
 
     stack_dir = _resolve_stack_dir_from_profile(
@@ -673,7 +671,6 @@ def _handle_snapshot_restore(args: argparse.Namespace) -> int:
         profile_arg=args.profile,
         network_arg=args.network,
         configs_dir=args.configs_dir,
-        ignore_legacy_state_sync=True,
     )
     stack_dir = _resolve_stack_dir_from_profile(
         base_dir=base_dir,

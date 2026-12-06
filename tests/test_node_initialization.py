@@ -61,7 +61,6 @@ def initialization_profile(case):
                     "port": 9234,
                     "bds_refresh_seconds": 2.5,
                 },
-                "pending_nonce": {"reservation_ttl_seconds": 12.5, "max_per_sender": 7},
             },
             services={
                 "bds": {

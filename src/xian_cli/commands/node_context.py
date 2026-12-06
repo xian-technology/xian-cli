@@ -427,7 +427,6 @@ def _load_profile_and_network(
     profile_arg: Path | None,
     network_arg: Path | None,
     configs_dir: Path | None = None,
-    ignore_legacy_state_sync: bool = False,
 ) -> tuple[Path, dict, Path, dict]:
     profile_path = profile_arg or base_dir / "nodes" / f"{name}.json"
     if not profile_path.is_absolute():
@@ -435,7 +434,7 @@ def _load_profile_and_network(
     if not profile_path.exists():
         raise FileNotFoundError(f"node profile not found: {profile_path}")
 
-    profile = read_node_profile(profile_path, ignore_legacy_state_sync=ignore_legacy_state_sync)
+    profile = read_node_profile(profile_path)
     network_name = profile.get("network")
     if not network_name:
         raise ValueError("node profile is missing network; recreate it with xian network join")

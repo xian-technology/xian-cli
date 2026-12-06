@@ -57,18 +57,11 @@ before overwriting it, and startup validates it before launching the runtime,
 including with `--skip-health-check`. `node health` and `doctor` report invalid
 or unreadable configuration under `cometbft_config` and exit nonzero.
 
-Generated service profiles omit `shielded_relayer`. A historical service entry
-with boolean `enabled: false` is discarded on load. The operator CLI rejects
-enabled or malformed relay services and nonempty `shielded_relayers` discovery
-lists. Node endpoints and runtime requests expose only current services.
-Historical networks require their pinned software. New local private-payment
-networks distribute a materialized genesis with the pool ID and feature state.
-
-Generated profiles omit `advanced.statesync`. Existing profiles can omit the
-section or include a legacy object with `enabled` absent or set to `false`.
-Recognized legacy trust settings are ignored. Health and doctor report enabled
-or malformed legacy settings under `profile_config`. Stop, status, endpoints
-and stopped full-store snapshot operations remain available for these profiles.
+Node endpoints and runtime requests expose the configured services. The CLI
+rejects unknown keys in profiles and network manifests. Health and doctor
+report invalid profile settings under `profile_config`. New local
+private-payment networks distribute a materialized genesis with the pool ID
+and feature state.
 
 Release manifest schema 1 preserves the upstream source URL, archive digest
 and optional lowercase 40-hex source commit. An absent

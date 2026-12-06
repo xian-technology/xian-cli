@@ -8,22 +8,17 @@ from xian_cli.models import (
 )
 
 
-def test_old_disabled_relayer_profile_is_readable_and_not_serialized():
-    old = NodeProfile(name="node", network="local", moniker="node").to_dict()
-    old["services"]["shielded_relayer"] = {"enabled": False, "host": "127.0.0.1", "port": 38180}
-    assert "shielded_relayer" not in normalize_node_profile(old)["services"]
-    old["services"]["shielded_relayer"]["unknown"] = 1
-    with pytest.raises(ValueError, match="unknown"):
-        normalize_node_profile(old)
-    old["services"]["shielded_relayer"]["enabled"] = True
-    with pytest.raises(ValueError, match="retired"):
-        normalize_node_profile(old)
+@pytest.mark.parametrize("enabled", [False, True])
+def test_retired_relayer_service_is_rejected(enabled):
+    profile = NodeProfile(name="node", network="local", moniker="node").to_dict()
+    profile["services"]["shielded_relayer"] = {"enabled": enabled}
+    with pytest.raises(ValueError, match=r"services.*shielded_relayer"):
+        normalize_node_profile(profile)
 
 
-def test_active_relayer_discovery_cannot_be_packaged():
-    old = NetworkManifest(name="test", chain_id="test").to_dict()
-    old["shielded_relayers"] = []
-    assert "shielded_relayers" not in normalize_network_manifest(old)
-    old["shielded_relayers"] = [{"id": "old", "base_url": "http://127.0.0.1"}]
-    with pytest.raises(ValueError, match="retired"):
-        normalize_network_manifest(old)
+@pytest.mark.parametrize("relayers", [[], [{"id": "old"}]])
+def test_retired_relayer_discovery_is_rejected(relayers):
+    manifest = NetworkManifest(name="test", chain_id="test").to_dict()
+    manifest["shielded_relayers"] = relayers
+    with pytest.raises(ValueError, match=r"network manifest.*shielded_relayers"):
+        normalize_network_manifest(manifest)

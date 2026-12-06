@@ -177,10 +177,8 @@ configuration. `--skip-health-check` skips the startup RPC wait and still
 validates this configuration. `node health` and `doctor` report validation
 under `cometbft_config`.
 
-Generated profiles omit `advanced.statesync`. An existing disabled section is
-accepted and ignored. `node health` and `doctor` report incompatible legacy
-settings under `profile_config`. You can stop or inspect the node and export or
-restore full-store snapshots while you correct its profile.
+Node profiles accept CometBFT and metrics settings in the `advanced` section.
+`node health` and `doctor` report invalid profile settings under `profile_config`.
 
 `xian snapshot restore` and `node init --restore-snapshot` consume a signed
 full-node-store manifest from `snapshot_url`, verified against the configured

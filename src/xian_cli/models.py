@@ -15,7 +15,6 @@ from xian.node_defaults import (
     RUNTIME_DEFAULTS,
 )
 from xian.services.bds.config import BdsConfig
-from xian.state_sync_policy import P2P_STATE_SYNC_UNSUPPORTED
 from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.encoding import normalize_wire_numbers
 from xian_runtime_types.time import Datetime
@@ -712,15 +711,6 @@ def _normalize_services(
     intentkit_network_id_default: str | None = None,
 ) -> dict:
     services_input = payload.get("services")
-    if isinstance(services_input, dict) and "shielded_relayer" in services_input:
-        legacy = services_input["shielded_relayer"]
-        if not isinstance(legacy, dict) or legacy.get("enabled") is not False:
-            raise ValueError("shielded_relayer was retired; remove it from the node profile")
-        _reject_unknown_fields(
-            legacy, allowed={"enabled", "host", "port"}, label="services.shielded_relayer"
-        )
-        services_input = services_input.copy()
-        del services_input["shielded_relayer"]
     _reject_unknown_object_fields(
         services_input,
         allowed=set(DEFAULT_SERVICES),
@@ -811,32 +801,14 @@ def _normalize_advanced_cometbft(cometbft: dict) -> dict:
     }
 
 
-def _validate_legacy_state_sync(section: object) -> None:
-    if not isinstance(section, dict):
-        raise ValueError("advanced.statesync must be an object")
-    _reject_unknown_fields(
-        section,
-        allowed={"enabled", "rpc_servers", "trust_height", "trust_hash", "trust_period"},
-        label="advanced.statesync",
-    )
-    enabled = section.get("enabled", False)
-    if not isinstance(enabled, bool):
-        raise ValueError("advanced.statesync.enabled must be a boolean")
-    if enabled:
-        raise ValueError(P2P_STATE_SYNC_UNSUPPORTED)
-
-
 def _normalize_advanced_runtime(payload: dict) -> dict:
     advanced_input = payload.get("advanced")
     _reject_unknown_object_fields(
         advanced_input,
-        # Older profiles can carry the obsolete per-node nonce settings.
-        allowed=set(DEFAULT_ADVANCED_RUNTIME) | {"statesync", "pending_nonce"},
+        allowed=set(DEFAULT_ADVANCED_RUNTIME),
         label="advanced",
     )
     if isinstance(advanced_input, dict):
-        if "statesync" in advanced_input:
-            _validate_legacy_state_sync(advanced_input["statesync"])
         for section_name, defaults in DEFAULT_ADVANCED_RUNTIME.items():
             _reject_unknown_object_fields(
                 advanced_input.get(section_name),
@@ -887,7 +859,6 @@ def normalize_network_manifest(payload: dict) -> dict:
             "block_policy_interval",
             "node_image_mode",
             "node_integrated_image",
-            "shielded_relayers",
             "privacy_artifact_catalog",
             "shielded_history_policy",
             "privacy_submission_policy",
@@ -897,11 +868,6 @@ def normalize_network_manifest(payload: dict) -> dict:
         },
         label="network manifest",
     )
-    if payload.get("shielded_relayers") not in (None, []):
-        raise ValueError(
-            "shielded_relayers discovery was retired; use the archived release for this manifest"
-        )
-
     node_image_mode, node_integrated_image = _validate_node_image_config(
         mode=_require_node_image_mode(payload, "node_image_mode"),
         integrated_image=_require_optional_str(payload, "node_integrated_image"),
@@ -1398,14 +1364,8 @@ def read_network_manifest(path: Path) -> dict:
     return normalize_network_manifest(read_json(path))
 
 
-def read_node_profile(path: Path, *, ignore_legacy_state_sync: bool = False) -> dict:
-    """Read a profile and tolerate retired settings only for offline or diagnostic use."""
-    payload = read_json(path)
-    if ignore_legacy_state_sync and isinstance(payload, dict):
-        advanced = payload.get("advanced")
-        if isinstance(advanced, dict):
-            advanced.pop("statesync", None)
-    return normalize_node_profile(payload)
+def read_node_profile(path: Path) -> dict:
+    return normalize_node_profile(read_json(path))
 
 
 def read_network_template(path: Path) -> dict:
