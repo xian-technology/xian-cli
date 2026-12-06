@@ -29,6 +29,9 @@ jobs:
       - name: Clean build directories
         run: rm -rf build dist
 
+      - name: Audit locked Python dependencies
+        run: uvx --from uv==0.13.10 uv audit --frozen
+
       - name: Build distributions
         run: uv build
 
