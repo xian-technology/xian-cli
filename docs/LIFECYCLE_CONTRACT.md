@@ -58,8 +58,7 @@ including with `--skip-health-check`. `node health` and `doctor` report invalid
 or unreadable configuration under `cometbft_config` and exit nonzero.
 
 Node endpoints and runtime requests expose the configured services. The CLI
-rejects unknown keys in profiles and network manifests. Health and doctor
-report invalid profile settings under `profile_config`. New local
+rejects unknown keys in profiles and network manifests. New local
 private-payment networks distribute a materialized genesis with the pool ID
 and feature state.
 

@@ -199,7 +199,7 @@ def test_initialization_rejects_unsupported_state_sync(tmp_path):
             }
         )
     )
-    with pytest.raises(ValueError, match="full-node-store"):
+    with pytest.raises(ValueError, match=r"advanced.*statesync"):
         main(["node", "init", "node", "--base-dir", str(tmp_path)])
 
 

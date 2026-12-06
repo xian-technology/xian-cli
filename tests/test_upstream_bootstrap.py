@@ -211,38 +211,15 @@ def test_invalid_cometbft_config_fails_health_and_doctor(tmp_path, monkeypatch, 
         _doctor_cometbft_config_check({"home": str(tmp_path)})
 
 
-def test_health_and_doctor_report_retired_profile_settings(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("command", [("node", "start"), ("node", "health"), ("doctor",)])
+def test_operator_commands_reject_retired_profile_settings(tmp_path, command):
     p = profile()
     p["advanced"] = {"statesync": {"enabled": False}}
-    p["home"] = str(tmp_path / "home")
-    write_config(Path(p["home"]), enabled=False)
     write_json(tmp_path / "nodes/node.json", p)
-    write_json(
-        tmp_path / "networks/local/manifest.json",
-        {
-            "schema_version": 1,
-            "name": "local",
-            "chain_id": "local-1",
-            "genesis": {"kind": "source", "source": "./genesis.json"},
-        },
-    )
-    common_args = ["node", "--base-dir", str(tmp_path), "--stack-dir", str(tmp_path)]
     from xian_cli.cli import main
 
     with pytest.raises(ValueError, match=r"advanced.*statesync"):
-        main(["node", "start", *common_args])
-
-    monkeypatch.setattr(node, "get_xian_stack_node_health", Mock(return_value={}))
-    capsys.readouterr()
-    assert main(["node", "health", *common_args]) == 1
-    health = json.loads(capsys.readouterr().out)
-    assert health["profile_config"]["ok"] is False
-    assert health["cometbft_config"]["ok"] is True
-
-    assert main(["doctor", *common_args, "--skip-live-checks"]) == 1
-    checks = {check["name"]: check for check in json.loads(capsys.readouterr().out)["checks"]}
-    assert checks["profile_config"]["ok"] is False
-    assert checks["cometbft_config"]["ok"] is True
+        main([*command, "node", "--base-dir", str(tmp_path), "--stack-dir", str(tmp_path)])
 
 
 @pytest.mark.parametrize(

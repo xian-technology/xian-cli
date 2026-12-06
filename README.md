@@ -178,7 +178,6 @@ validates this configuration. `node health` and `doctor` report validation
 under `cometbft_config`.
 
 Node profiles accept CometBFT and metrics settings in the `advanced` section.
-`node health` and `doctor` report invalid profile settings under `profile_config`.
 
 `xian snapshot restore` and `node init --restore-snapshot` consume a signed
 full-node-store manifest from `snapshot_url`, verified against the configured
