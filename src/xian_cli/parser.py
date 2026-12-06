@@ -4,8 +4,6 @@ import argparse
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from xian_compiler_core import DEFAULT_VM_PROFILE, SUPPORTED_VM_PROFILES
-
 from xian_cli.client.parser import register_client_commands
 from xian_cli.models import (
     SUPPORTED_APP_LOG_LEVELS,
@@ -413,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     contract_build_artifacts_parser = contract_subparsers.add_parser(
         "build-artifacts",
-        help="build contract artifacts for a selected VM profile",
+        help="build offline V2 contract artifacts",
     )
     contract_build_artifacts_parser.add_argument(
         "source",
@@ -426,12 +424,6 @@ def build_parser() -> argparse.ArgumentParser:
             "contract module name; defaults to the source filename, with "
             "'.s.py' stripped when present"
         ),
-    )
-    contract_build_artifacts_parser.add_argument(
-        "--vm-profile",
-        choices=SUPPORTED_VM_PROFILES,
-        default=DEFAULT_VM_PROFILE,
-        help=f"compiler profile (default: {DEFAULT_VM_PROFILE})",
     )
     contract_build_artifacts_parser.add_argument(
         "--output",

@@ -6436,8 +6436,6 @@ class ConfigRepoTests(unittest.TestCase):
                         str(source_path),
                         "--name",
                         "con_counter",
-                        "--vm-profile",
-                        "xian_vm_v1",
                         "--output",
                         str(output_path),
                     ]
@@ -6447,7 +6445,7 @@ class ConfigRepoTests(unittest.TestCase):
             self.assertEqual(stdout.getvalue(), "")
             payload = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(payload["module_name"], "con_counter")
-            self.assertEqual(payload["vm_profile"], "xian_vm_v1")
+            self.assertEqual(payload["vm_profile"], "xian_vm_v2")
 
     def test_contract_build_artifacts_reads_stdin_and_preserves_hashes(
         self,
