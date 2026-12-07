@@ -5579,7 +5579,7 @@ class RuntimeHelperTests(unittest.TestCase):
 
         with patch(
             "xian_cli.runtime.fetch_json",
-            side_effect=[URLError("down"), expected_payload],
+            side_effect=[URLError("down"), [], {"result": {"sync_info": []}}, expected_payload],
         ) as fetch_json_mock:
             with patch("xian_cli.runtime.time.sleep") as sleep_mock:
                 payload = wait_for_rpc_ready(
@@ -5588,8 +5588,8 @@ class RuntimeHelperTests(unittest.TestCase):
                 )
 
         self.assertEqual(payload, expected_payload)
-        self.assertEqual(fetch_json_mock.call_count, 2)
-        self.assertEqual(sleep_mock.call_count, 1)
+        self.assertEqual(fetch_json_mock.call_count, 4)
+        self.assertEqual(sleep_mock.call_count, 3)
 
     def test_start_xian_stack_node_uses_backend_command(self) -> None:
         stack_dir = Path("/tmp/xian-stack")

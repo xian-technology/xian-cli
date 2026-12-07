@@ -59,11 +59,10 @@ def _node_state(result: dict) -> str:
 
 
 def _rpc_summary(result: dict, block_age_seconds: Callable) -> dict:
-    rpc_payload = result.get("rpc_status")
-    rpc_result = rpc_payload.get("result", {}) if isinstance(rpc_payload, dict) else {}
-    sync_info = rpc_result.get("sync_info", {}) if isinstance(rpc_result, dict) else {}
-    node_info = rpc_result.get("node_info", {}) if isinstance(rpc_result, dict) else {}
-    other = node_info.get("other", {}) if isinstance(node_info, dict) else {}
+    rpc_result = result.get("rpc_status", {}).get("result", {})
+    sync_info = rpc_result.get("sync_info", {})
+    node_info = rpc_result.get("node_info", {})
+    other = node_info.get("other", {})
     return {
         "rpc_height": sync_info.get("latest_block_height"),
         "rpc_latest_block_time": sync_info.get("latest_block_time"),

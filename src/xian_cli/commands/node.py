@@ -40,6 +40,7 @@ from xian_cli.runtime import (
     run_backend_command,
     start_xian_stack_node,
     stop_xian_stack_node,
+    validate_rpc_status,
 )
 
 
@@ -548,7 +549,7 @@ def _collect_backend_status(result: dict, context: dict) -> None:
 
 def _collect_rpc_status(result: dict, rpc_url: str) -> None:
     try:
-        result["rpc_status"] = fetch_json(rpc_url)
+        result["rpc_status"] = validate_rpc_status(fetch_json(rpc_url))
         result["rpc_reachable"] = True
     except Exception as exc:
         result["rpc_reachable"] = False

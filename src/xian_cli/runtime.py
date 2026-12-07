@@ -11,7 +11,6 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
-from urllib.error import URLError
 from urllib.request import urlopen
 
 from xian_cli.setup_contract import BackendRequest, drop_none
@@ -94,6 +93,22 @@ def fetch_json(url: str, *, timeout: float = 10.0) -> dict:
     return json.loads(payload)
 
 
+def validate_rpc_status(payload: object) -> dict:
+    message = "invalid CometBFT status response"
+    if not isinstance(payload, dict) or payload.get("error") is not None:
+        raise ValueError(message)
+    result = payload.get("result")
+    if not isinstance(result, dict) or result.keys().isdisjoint(("node_info", "sync_info")):
+        raise ValueError(message)
+    node_info = result.get("node_info", {})
+    sync_info = result.get("sync_info", {})
+    if not isinstance(node_info, dict) or not isinstance(sync_info, dict):
+        raise ValueError(message)
+    if not isinstance(node_info.get("other", {}), dict):
+        raise ValueError(message)
+    return payload
+
+
 def wait_for_rpc_ready(
     *,
     rpc_url: str = "http://127.0.0.1:26657/status",
@@ -106,15 +121,8 @@ def wait_for_rpc_ready(
     while time.monotonic() < deadline:
         try:
             payload = fetch_json(rpc_url, timeout=poll_interval)
-            if payload.get("result"):
-                return payload
-        except (
-            OSError,
-            URLError,
-            TimeoutError,
-            ValueError,
-            json.JSONDecodeError,
-        ) as exc:
+            return validate_rpc_status(payload)
+        except (OSError, ValueError) as exc:
             last_error = exc
 
         time.sleep(poll_interval)

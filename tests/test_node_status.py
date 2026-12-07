@@ -116,3 +116,40 @@ def test_status_preserves_backend_error_for_a_non_object_response():
         "backend_status": ["old incompatible backend"],
     }
     assert node._summarize_node_status(result)["state"] == "stopped"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"error": {"message": "Method not found"}},
+        {"result": []},
+        {"result": {}},
+        {"result": {"sync_info": None}},
+        {"result": {"node_info": []}},
+        {"result": {"node_info": {"other": []}}},
+    ],
+)
+def test_status_preserves_diagnostics_when_rpc_status_is_invalid(tmp_path, capsys, payload):
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    for name in ("config.toml", "xian.toml"):
+        (home / "config" / name).write_text("")
+    context = {
+        "profile_path": tmp_path / "nodes/node.json",
+        "profile": {},
+        "network_path": tmp_path / "networks/local.json",
+        "network": {},
+        "stack_dir": None,
+        "home": home,
+    }
+    with (
+        patch("xian_cli.commands.node._resolve_node_context", return_value=context),
+        patch("xian_cli.commands.node.fetch_json", return_value=payload),
+    ):
+        assert main(["node", "status", "node"]) == 0
+
+    result = json.loads(capsys.readouterr().out)
+    assert result["rpc_reachable"] is False
+    assert "invalid CometBFT status response" in result["rpc_error"]
+    assert result["summary"]["state"] == "rpc_unreachable"
