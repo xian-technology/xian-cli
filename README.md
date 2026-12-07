@@ -56,6 +56,23 @@ Set `XIAN_CLI_VERSION` before either installer to pin a specific release.
 
 ### Common Workflows
 
+Run a fresh Malachite development network from the sibling workspace root
+with the matching `xian-abci` and `xian-stack` checkouts:
+
+```bash
+cargo build --locked --release --manifest-path xian-abci/malachite-node/Cargo.toml
+uv run --project xian-cli xian network localnet init --home ./malachite-dev
+uv run --project xian-cli xian network localnet start --home ./malachite-dev
+uv run --project xian-cli xian network localnet status --home ./malachite-dev
+uv run --project xian-cli xian network localnet stop --home ./malachite-dev
+```
+
+The localnet starts four validators by default and binds RPC to loopback.
+See the [Malachite localnet guide](../xian-docs-web/node/malachite-localnet.md)
+for prerequisites, ports and logs.
+
+The following workflows use the manifest-backed CometBFT stack.
+
 Guided node setup:
 
 ```bash

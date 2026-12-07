@@ -16,6 +16,7 @@ Primary commands:
 - `xian network template show`
 - `xian network create`
 - `xian network join`
+- `xian network localnet init/start/status/logs/stop`
 - `xian node init`
 - `xian node start`
 - `xian node stop`
@@ -48,9 +49,23 @@ Command intent:
 
 `node init` should hide most of the current manual steps. It is the boundary between persisted intent and generated runtime state.
 
+### Malachite Localnet
+
+`network localnet` initializes and manages a fresh native development network.
+The stack writes the localnet metadata, genesis, and per-validator homes under
+the selected `--home`. `start`, `status`, `logs`, and `stop` operate on that
+same home. Four validators are created by default. Configuration and process
+lifecycle belong to `xian-stack`.
+
+The CLI uses schema 1 of the stack backend request, with command names
+`malachite-localnet-init`, `malachite-localnet-start`, `malachite-localnet-status`,
+`malachite-localnet-logs`, and `malachite-localnet-stop`. The options object
+contains explicitly supplied options in snake case. The CLI resolves path
+options from the invoking directory before passing them to the stack.
+
 ### Supported Bootstrap and Upstream Provenance
 
-Xian supports stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
+Manifest-backed nodes support stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
 or a verified full-node-store snapshot. Managed CometBFT configuration sets
 `[statesync].enable = false`. Initialization validates an existing `config.toml`
 before overwriting it, and startup validates it before launching the runtime,
