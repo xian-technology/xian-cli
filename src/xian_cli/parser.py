@@ -6,6 +6,7 @@ from pathlib import Path
 
 from xian_cli.client.parser import register_client_commands
 from xian_cli.commands.localnet import register_localnet_commands
+from xian_cli.commands.malachite import register_malachite_commands
 from xian_cli.models import (
     SUPPORTED_APP_LOG_LEVELS,
     SUPPORTED_BLOCK_POLICY_MODES,
@@ -983,6 +984,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     node_parser = subparsers.add_parser("node", help="node lifecycle")
     node_subparsers = node_parser.add_subparsers(dest="node_command", required=True)
+    register_malachite_commands(node_subparsers)
 
     init_parser = node_subparsers.add_parser(
         "init", help="materialize a node home from manifests and keys"

@@ -17,6 +17,7 @@ Primary commands:
 - `xian network create`
 - `xian network join`
 - `xian network localnet init/start/status/logs/stop`
+- `xian node malachite prepare`
 - `xian node init`
 - `xian node start`
 - `xian node stop`
@@ -38,6 +39,11 @@ Command intent:
   the operator declares additional initial validators.
 - `network join` defines a local node profile for an existing network and may
   initialize the node immediately.
+- `node malachite prepare` uses an agreed fresh genesis and verifies an exact
+  SHA-256 pin before creating a private home for the native release image. The
+  native executable generates and validates identities. Validators have an
+  additional consensus key. Preparation emits public deployment metadata and
+  keeps private key files in the home.
 - `node init` performs all preparation stages needed before startup.
 - `node status` reports local bootstrap state, backend runtime state, and
   optional live RPC status.
