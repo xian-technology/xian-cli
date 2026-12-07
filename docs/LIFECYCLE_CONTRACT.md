@@ -63,6 +63,12 @@ the selected `--home`. `start`, `status`, `logs`, and `stop` operate on that
 same home. Four validators are created by default. Configuration and process
 lifecycle belong to `xian-stack`.
 
+The `genesis_profile` option selects `standard` (the default), `strict`, or
+`matrict`. The last two profiles create paid genesis with version-2 accounts
+and a homogeneous ML-DSA-65 validator set. Only `matrict` enables the private
+pool. These profiles return `founder_account_file` in their status. The
+`standard` profile returns `founder_key_file` for its Ed25519 founder.
+
 The CLI uses schema 1 of the stack backend request, with command names
 `malachite-localnet-init`, `malachite-localnet-start`, `malachite-localnet-status`,
 `malachite-localnet-logs`, and `malachite-localnet-stop`. The options object

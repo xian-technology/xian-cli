@@ -55,7 +55,7 @@ def register_localnet_commands(network_subparsers) -> None:
     init.add_argument("--port-offset", type=int, help="offset to add to the default local ports")
     init.add_argument(
         "--genesis-profile",
-        choices=("standard", "matrict"),
+        choices=("standard", "strict", "matrict"),
         help="genesis profile (default: standard)",
     )
     init.add_argument("--configs-dir", type=Path, help="path to the xian-configs checkout")

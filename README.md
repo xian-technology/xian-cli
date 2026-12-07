@@ -68,6 +68,9 @@ uv run --project xian-cli xian network localnet stop --home ./malachite-dev
 ```
 
 The localnet starts four validators by default and binds RPC to loopback.
+Set `--genesis-profile strict` at init to create a paid, hybrid-account
+network with ML-DSA-65 validators. The `matrict` profile also enables the
+experimental private pool.
 See the [Malachite localnet guide](../xian-docs-web/node/malachite-localnet.md)
 for prerequisites, ports and logs.
 
