@@ -88,10 +88,8 @@ dashboard, Prometheus, and Grafana. Host-facing endpoints stay on loopback;
 inspect their effective URLs with `xian node endpoints local-dev`. Periodic
 five-second blocks keep contract time advancing while the node is idle.
 
-Generated profiles omit the retired Groth16 shielded relayer. Older profiles
-with the service disabled still load. Remove an enabled relay setting and its
-discovery entries before running the new stack. The local MatRiCT+ pool uses
-ordinary signed transactions and its own committed genesis capability.
+The local MatRiCT+ pool uses ordinary signed transactions and its own
+committed genesis capability.
 
 A profile's `advanced.metrics.host` and `advanced.metrics.port` are the host
 address and port the stack publishes the node's app metrics on
