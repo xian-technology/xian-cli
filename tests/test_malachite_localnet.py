@@ -71,6 +71,13 @@ def test_localnet_init_passes_absolute_paths_to_the_stack(stack_script, tmp_path
     }
 
 
+def test_localnet_init_can_select_the_matrict_genesis_profile(stack_script, capsys):
+    assert main(["network", "localnet", "init", "--genesis-profile", "matrict"]) == 0
+    assert json.loads(capsys.readouterr().out)["request"]["options"] == {
+        "genesis_profile": "matrict"
+    }
+
+
 @pytest.mark.parametrize("action", ["start", "status", "logs", "stop"])
 def test_localnet_actions_accept_an_explicit_stack_dir(stack_script, capsys, action):
     renamed_stack = stack_script.parents[1].rename(stack_script.parents[2] / "local stack")

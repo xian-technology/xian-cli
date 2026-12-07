@@ -12,6 +12,7 @@ BACKEND_OPTIONS = (
     "nodes",
     "chain_id",
     "port_offset",
+    "genesis_profile",
     "configs_dir",
     "abci_dir",
     "node_bin",
@@ -52,6 +53,11 @@ def register_localnet_commands(network_subparsers) -> None:
     init.add_argument("--nodes", type=int, help="number of validators (default: 4)")
     init.add_argument("--chain-id", help="chain identifier (default: xian-malachite-local-1)")
     init.add_argument("--port-offset", type=int, help="offset to add to the default local ports")
+    init.add_argument(
+        "--genesis-profile",
+        choices=("standard", "matrict"),
+        help="genesis profile (default: standard)",
+    )
     init.add_argument("--configs-dir", type=Path, help="path to the xian-configs checkout")
 
     start = actions.add_parser("start", parents=[sources], help="start and wait for validators")
