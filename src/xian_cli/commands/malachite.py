@@ -68,6 +68,11 @@ def _prepare(args: argparse.Namespace) -> int:
         if args.validator_key is not None:
             _copy_key(args.validator_key, home / "validator.key")
             candidate["validator_key"] = "validator.key"
+        elif args.remote_signer_public_key is not None:
+            candidate["remote_signer"] = {
+                "socket": "signer.sock",
+                "public_key": args.remote_signer_public_key,
+            }
         if args.metrics:
             candidate["metrics_addr"] = f"{args.private_ip}:26660"
 
@@ -102,7 +107,12 @@ def register_malachite_commands(node_subparsers) -> None:
         "--relay-peer", action="append", default=[], help="private transaction peer IP:port"
     )
     prepare.add_argument("--network-key", type=Path, help="previously generated networking key")
-    prepare.add_argument("--validator-key", type=Path, help="consensus key file for a validator")
+    signer = prepare.add_mutually_exclusive_group()
+    signer.add_argument("--validator-key", type=Path, help="consensus key file for a validator")
+    signer.add_argument(
+        "--remote-signer-public-key",
+        help="hexadecimal consensus public key for a signer connected at signer.sock",
+    )
     prepare.add_argument(
         "--metrics", action="store_true", help="enable metrics on the private interface"
     )

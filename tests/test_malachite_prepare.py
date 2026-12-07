@@ -90,3 +90,23 @@ def test_prepare_rejects_genesis_without_verified_pin(tmp_path):
     with pytest.raises(ValueError, match="trusted SHA-256"):
         main(arguments)
     assert not (tmp_path / "node").exists()
+
+
+def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    home = tmp_path / "node"
+    public_key = "ab" * 32
+
+    def native(_binary, *args):
+        if args[:2] == ("keygen", "--output"):
+            args[2].touch(mode=0o600)
+            return ""
+        assert args == ("--config", home / "node.json", "check-config")
+        return '{"chain_id":"rehearsal","peer_id":"peer","validator_address":"validator"}'
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    assert main(arguments + ["--remote-signer-public-key", public_key]) == 0
+    config = json.loads((home / "node.json").read_text())
+    assert config["remote_signer"] == {"socket": "signer.sock", "public_key": public_key}
+    assert "validator_key" not in config
+    assert not (home / "validator.key").exists()
