@@ -153,3 +153,69 @@ def test_status_preserves_diagnostics_when_rpc_status_is_invalid(tmp_path, capsy
     assert result["rpc_reachable"] is False
     assert "invalid CometBFT status response" in result["rpc_error"]
     assert result["summary"]["state"] == "rpc_unreachable"
+
+
+@pytest.mark.parametrize("rpc_chain_id", [None, "other-chain", "local-dev-1"])
+def test_status_checks_the_rpc_network_against_the_manifest(tmp_path, capsys, rpc_chain_id):
+    home = tmp_path / "home"
+    (home / "config").mkdir(parents=True)
+    for name in ("config.toml", "xian.toml"):
+        (home / "config" / name).write_text("")
+    context = {
+        "profile_path": tmp_path / "nodes/node.json",
+        "profile": {},
+        "network_path": tmp_path / "networks/local.json",
+        "network": {"chain_id": "local-dev-1"},
+        "stack_dir": None,
+        "home": home,
+    }
+    rpc_status = {
+        "result": {
+            "node_info": {"network": rpc_chain_id},
+            "sync_info": {"latest_block_height": "123", "catching_up": False},
+        }
+    }
+    with (
+        patch("xian_cli.commands.node._resolve_node_context", return_value=context),
+        patch("xian_cli.commands.node.fetch_json", return_value=rpc_status),
+    ):
+        assert main(["node", "status", "node"]) == 0
+
+    result = json.loads(capsys.readouterr().out)
+    if rpc_chain_id == "local-dev-1":
+        assert result["rpc_reachable"] is True
+        assert result["summary"]["state"] == "ready"
+    else:
+        assert result["rpc_reachable"] is False
+        assert "chain_id" in result["rpc_error"]
+        assert result["summary"]["state"] == "rpc_unreachable"
+
+
+@pytest.mark.parametrize("override", [None, "http://127.0.0.1:26657/status"])
+def test_status_probes_the_effective_rpc_endpoint(tmp_path, override):
+    backend_url = "http://127.0.0.1:27657/status"
+    context = {
+        "profile_path": tmp_path / "nodes/node.json",
+        "profile": {},
+        "network_path": tmp_path / "networks/local.json",
+        "network": {"chain_id": "local-dev-1"},
+        "stack_dir": tmp_path / "stack",
+        "home": tmp_path / "home",
+    }
+    args = ["node", "status", "node"]
+    if override is not None:
+        args.extend(["--rpc-url", override])
+    with (
+        patch("xian_cli.commands.node._resolve_node_context", return_value=context),
+        patch(
+            "xian_cli.commands.node.get_xian_stack_node_status",
+            return_value={"backend_running": True, "endpoints": {"rpc_status": backend_url}},
+        ),
+        patch(
+            "xian_cli.commands.node.fetch_json",
+            return_value={"result": {"node_info": {"network": "local-dev-1"}}},
+        ) as probe,
+    ):
+        assert main(args) == 0
+
+    probe.assert_called_once_with(override or backend_url)

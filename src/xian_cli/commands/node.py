@@ -32,6 +32,7 @@ from xian_cli.commands.node_status import profile_service_summary as _profile_se
 from xian_cli.commands.node_status import summarize_node_status
 from xian_cli.models import NodeProfile, read_json, read_node_profile
 from xian_cli.runtime import (
+    DEFAULT_RPC_STATUS_URL,
     fetch_json,
     get_xian_stack_node_endpoints,
     get_xian_stack_node_health,
@@ -547,13 +548,20 @@ def _collect_backend_status(result: dict, context: dict) -> None:
         result["backend_error"] = str(exc)
 
 
-def _collect_rpc_status(result: dict, rpc_url: str) -> None:
+def _collect_rpc_status(result: dict, rpc_url: str, *, expected_chain_id: str | None) -> None:
     try:
-        result["rpc_status"] = validate_rpc_status(fetch_json(rpc_url))
-        result["rpc_reachable"] = True
+        status = validate_rpc_status(fetch_json(rpc_url))
+        chain_id = status["result"].get("node_info", {}).get("network")
+        if expected_chain_id is not None and chain_id != expected_chain_id:
+            raise ValueError(
+                f"CometBFT status response does not identify chain_id {expected_chain_id!r}"
+            )
     except Exception as exc:
         result["rpc_reachable"] = False
         result["rpc_error"] = str(exc)
+    else:
+        result["rpc_status"] = status
+        result["rpc_reachable"] = True
 
 
 def _status_endpoints(result: dict, *, rpc_url: str, profile: dict) -> dict:
@@ -574,11 +582,16 @@ def _collect_node_status(
     result = _initial_node_status(context, name=args.name, check_rpc=check_rpc)
     if context["stack_dir"] is not None and check_backend:
         _collect_backend_status(result, context)
-    if check_rpc:
-        _collect_rpc_status(result, args.rpc_url)
-    result["endpoints"] = _status_endpoints(
-        result, rpc_url=args.rpc_url, profile=context["profile"]
+    endpoints = _status_endpoints(
+        result, rpc_url=args.rpc_url or DEFAULT_RPC_STATUS_URL, profile=context["profile"]
     )
+    if check_rpc:
+        _collect_rpc_status(
+            result,
+            args.rpc_url or endpoints.get("rpc_status") or DEFAULT_RPC_STATUS_URL,
+            expected_chain_id=context["network"].get("chain_id"),
+        )
+    result["endpoints"] = endpoints
     result["summary"] = _summarize_node_status(result)
     return result
 

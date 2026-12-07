@@ -1160,8 +1160,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     status_parser.add_argument(
         "--rpc-url",
-        default="http://127.0.0.1:26657/status",
-        help="RPC status endpoint used for readiness inspection",
+        help="override the node RPC status endpoint used for readiness inspection",
     )
     status_parser.add_argument(
         "--skip-rpc",
@@ -1473,8 +1472,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doctor_parser.add_argument(
         "--rpc-url",
-        default="http://127.0.0.1:26657/status",
-        help="RPC status endpoint for node inspection",
+        help="override the node RPC status endpoint for inspection",
     )
     doctor_parser.add_argument(
         "--skip-live-checks",

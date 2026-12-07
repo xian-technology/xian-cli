@@ -4577,7 +4577,7 @@ class NodeRuntimeTests(unittest.TestCase):
                 return_value={
                     "result": {
                         "node_info": {
-                            "network": "xian",
+                            "network": "xian-local-1",
                             "other": {"n_peers": "2"},
                         },
                         "sync_info": {
@@ -4623,7 +4623,7 @@ class NodeRuntimeTests(unittest.TestCase):
             self.assertTrue(result["backend_checked"])
             self.assertTrue(result["backend_running"])
             self.assertEqual(result["summary"]["state"], "ready")
-            self.assertEqual(result["summary"]["rpc_network"], "xian")
+            self.assertEqual(result["summary"]["rpc_network"], "xian-local-1")
             self.assertEqual(result["summary"]["rpc_height"], "12")
             self.assertIsInstance(result["summary"]["rpc_block_age_seconds"], float)
             self.assertGreaterEqual(result["summary"]["rpc_block_age_seconds"], 0.0)
@@ -5025,7 +5025,7 @@ class DoctorTests(unittest.TestCase):
                             return_value={
                                 "result": {
                                     "node_info": {
-                                        "network": "xian",
+                                        "network": "xian-local-1",
                                         "other": {"n_peers": "3"},
                                     },
                                     "sync_info": {

@@ -16,6 +16,7 @@ from urllib.request import urlopen
 from xian_cli.setup_contract import BackendRequest, drop_none
 
 DEFAULT_RPC_TIMEOUT_SECONDS = 90.0
+DEFAULT_RPC_STATUS_URL = "http://127.0.0.1:26657/status"
 BACKEND_STDERR_TAIL_CHARS = 65_536
 
 BACKEND_OPTION_KEYS = (
@@ -111,7 +112,7 @@ def validate_rpc_status(payload: object) -> dict:
 
 def wait_for_rpc_ready(
     *,
-    rpc_url: str = "http://127.0.0.1:26657/status",
+    rpc_url: str = DEFAULT_RPC_STATUS_URL,
     timeout_seconds: float = DEFAULT_RPC_TIMEOUT_SECONDS,
     poll_interval: float = 1.0,
 ) -> dict:
