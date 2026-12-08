@@ -228,17 +228,15 @@ def handle_simulate(args: argparse.Namespace) -> int:
 
 
 def _emit_submission(result: Any) -> int:
-    """Print the submission and exit 1 when the node refused it, it executed
-    and failed, or a commit-mode wait ended without finalization."""
+    """Print the submission and report refusal, failed execution, or an incomplete commit."""
     emit_json(result)
     outcome = to_jsonable(result)
-    receipt = outcome.get("receipt") or {}
-    failed = (
-        outcome.get("accepted") is False
-        or receipt.get("success") is False
-        or (outcome.get("mode") == "commit" and outcome.get("finalized") is False)
-    )
-    return 1 if failed else 0
+    receipt = outcome.get("receipt")
+    if outcome.get("finalized") is True and receipt is not None:
+        return 0 if receipt.get("success") is True else 1
+    if outcome.get("submitted") is False or outcome.get("admission") == "rejected":
+        return 1
+    return 1 if outcome.get("mode") == "commit" else 0
 
 
 def handle_tx_send(args: argparse.Namespace) -> int:

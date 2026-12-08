@@ -244,6 +244,11 @@ uv run xian client tx transfer \
   <recipient> 1.25
 ```
 
+Transaction JSON reports the observed CheckTx response in `admission` as
+`accepted`, `rejected`, or `unknown`. Use `finalized` and `receipt.success`
+to check execution. Transaction commands exit with status 1 for a refused
+submission, a failed execution, or a commit-mode result without a receipt.
+
 ## Operator Journeys
 
 Use `xian-cli` when you want a stable human-facing command surface. The CLI
