@@ -37,7 +37,9 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
     arguments = _arguments(tmp_path)
     home = tmp_path / "node"
     key = tmp_path / "consensus.key"
-    key.write_bytes(b"private validator seed")
+    seed = b"ab" * 32
+    contents = seed + b"\n" * 64
+    key.write_bytes(contents)
 
     def native(_binary, *args):
         if args[:2] == ("keygen", "--output"):
@@ -56,10 +58,11 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
     assert config["mempool_peers"] == ["10.0.5.1:26658"]
     assert config["metrics_addr"] == "10.0.5.2:26660"
     assert config["validator_key"] == "validator.key"
+    assert (home / "validator.key").read_bytes() == contents
     assert stat.S_IMODE((home / "validator.key").stat().st_mode) == 0o600
     output = capsys.readouterr().out
     assert json.loads(output)["peer_id"] == "peer"
-    assert "private validator seed" not in output
+    assert seed.decode() not in output
 
 
 def test_prepare_preserves_existing_home_and_cleans_failed_new_homes(tmp_path, monkeypatch):
