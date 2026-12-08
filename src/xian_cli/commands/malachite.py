@@ -4,11 +4,16 @@ import argparse
 import hashlib
 import ipaddress
 import json
+import os
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 
 from xian_cli.output import emit_json
+
+# The native seed reader accepts the hex key and surrounding whitespace up to this limit.
+MAX_SEED_FILE_BYTES = 128
 
 
 def _native_node(binary: str | Path, *args: str | Path) -> str:
@@ -32,8 +37,16 @@ def _private_ipv4(value: str) -> ipaddress.IPv4Address:
 
 def _copy_key(source: Path, destination: Path) -> None:
     # The containing home is new, private and reserved before any key is read.
-    destination.touch(mode=0o600, exist_ok=False)
-    destination.write_bytes(source.read_bytes())
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(source, flags), "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise ValueError(f"Malachite seed must be a regular file: {source}")
+        seed = handle.read(MAX_SEED_FILE_BYTES + 1)
+    if len(seed) > MAX_SEED_FILE_BYTES:
+        raise ValueError(f"Malachite seed file exceeds {MAX_SEED_FILE_BYTES} bytes: {source}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    with os.fdopen(os.open(destination, flags, 0o600), "wb") as handle:
+        handle.write(seed)
 
 
 def _prepare(args: argparse.Namespace) -> int:

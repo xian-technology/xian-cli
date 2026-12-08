@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import stat
 
 import pytest
@@ -89,6 +90,27 @@ def test_prepare_rejects_genesis_without_verified_pin(tmp_path):
     arguments[pin_index] = "0" * 64
     with pytest.raises(ValueError, match="trusted SHA-256"):
         main(arguments)
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_oversized_key_before_native_validation(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    key = tmp_path / "network.key"
+    key.write_bytes(b"a" * 129)
+
+    def native(*_args):
+        pytest.fail("oversized key should be rejected before starting the native executable")
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    with pytest.raises(ValueError, match="seed file exceeds 128 bytes"):
+        main(arguments + ["--network-key", str(key)])
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_nonregular_key(tmp_path):
+    arguments = _arguments(tmp_path)
+    with pytest.raises(ValueError, match="seed must be a regular file"):
+        main(arguments + ["--network-key", os.devnull])
     assert not (tmp_path / "node").exists()
 
 
