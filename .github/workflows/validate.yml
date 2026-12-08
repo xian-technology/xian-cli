@@ -48,6 +48,13 @@ jobs:
           repository: xian-technology/xian-stack
           path: xian-stack
 
+      - name: Check out the shared node profile fixtures
+        uses: actions/checkout@v7
+        with:
+          repository: xian-technology/xian-meta
+          ref: 78986b6b46ff0ec1fc98c5d7a60e953316954fed
+          path: xian-meta
+
       - name: Use matching dependency branches when available
         shell: bash
         env:

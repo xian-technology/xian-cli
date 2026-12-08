@@ -357,7 +357,9 @@ Target fields:
 
 Rules:
 
-- manifests and profiles must declare `schema_version: 1`
+- manifests and profiles must declare `schema_version: 1`. The
+  [shared node profile contract](https://github.com/xian-technology/xian-meta/blob/main/docs/NODE_PROFILE_CONTRACT.md)
+  defines JSON types and remote deployment requirements.
 - network manifests do not contain private keys
 - node profiles reference keys; they do not inline them
 - numeric polling intervals, refresh periods, and
