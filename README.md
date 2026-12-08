@@ -382,6 +382,8 @@ to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
 
 ## Validation
 
+Keep `xian-meta` in the sibling workspace for the shared node profile fixtures.
+
 ```bash
 uv sync --group dev
 uv run ruff check .

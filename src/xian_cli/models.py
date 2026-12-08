@@ -20,20 +20,21 @@ from xian_runtime_types.encoding import normalize_wire_numbers
 from xian_runtime_types.time import Datetime
 
 from xian_cli.comet_release import comet_release_fields
+from xian_cli.profile_contract import (
+    FEE_POLICY_FIELDS as FEE_POLICY_FIELDS,
+)
+from xian_cli.profile_contract import (
+    SUPPORTED_APP_LOG_LEVELS,
+    SUPPORTED_BLOCK_POLICY_MODES,
+    SUPPORTED_INTENTKIT_NETWORK_IDS,
+    SUPPORTED_NODE_IMAGE_MODES,
+    SUPPORTED_OPERATOR_PROFILES,
+    validate_node_profile,
+)
 from xian_cli.secret_files import secure_write_text
 
 SCHEMA_VERSION = 1
-SUPPORTED_BLOCK_POLICY_MODES = {"on_demand", "idle_interval", "periodic"}
-SUPPORTED_NODE_IMAGE_MODES = {"local_build", "registry"}
 SUPPORTED_GENESIS_KINDS = {"source", "bundle"}
-SUPPORTED_OPERATOR_PROFILES = {
-    "local_development",
-    "shared_network",
-}
-SUPPORTED_INTENTKIT_NETWORK_IDS = {
-    "xian-mainnet",
-    "xian-localnet",
-}
 SUPPORTED_SHIELDED_HISTORY_COMPATIBILITY = {
     "best_effort",
     "versioned",
@@ -45,15 +46,6 @@ SUPPORTED_SHIELDED_HISTORY_RETENTION = {
 SUPPORTED_PRIVACY_DISCLOSURE_POLICIES = {
     "user_controlled",
     "network_governed",
-}
-SUPPORTED_APP_LOG_LEVELS = {
-    "TRACE",
-    "DEBUG",
-    "INFO",
-    "SUCCESS",
-    "WARNING",
-    "ERROR",
-    "CRITICAL",
 }
 SUPPORTED_TX_FEE_MODES = {
     "paid_metered",
@@ -201,7 +193,6 @@ def _require_tx_fee_mode(payload: dict, key: str) -> str:
     )
 
 
-FEE_POLICY_FIELDS = ("tx_fee_mode", "max_tx_chi", "max_block_chi")
 CHI_CAP_FIELDS = ("max_tx_chi", "max_block_chi")
 
 
@@ -226,15 +217,6 @@ def _normalize_manifest_fee_policy(payload: dict, genesis: dict) -> dict | None:
             "carries its fee policy"
         )
     return canonical_fee_policy(value)
-
-
-def _reject_node_local_fee_settings(payload: dict) -> None:
-    configured = sorted(set(payload) & set(FEE_POLICY_FIELDS))
-    if configured:
-        raise ValueError(
-            f"node profile must not set {', '.join(configured)}: the fee policy is "
-            "chain state chosen at genesis; set fee_policy in the network manifest"
-        )
 
 
 def _require_bool(payload: dict, key: str, *, default: bool) -> bool:
@@ -534,15 +516,6 @@ def _require_node_image_mode(payload: dict, key: str) -> str:
     return value
 
 
-def _require_optional_node_image_mode(payload: dict, key: str) -> str | None:
-    value = payload.get(key)
-    if value is None:
-        return None
-    if not isinstance(value, str) or value not in SUPPORTED_NODE_IMAGE_MODES:
-        raise ValueError(f"{key} must be one of {sorted(SUPPORTED_NODE_IMAGE_MODES)}")
-    return value
-
-
 def _validate_node_image_config(
     *,
     mode: str | None,
@@ -647,15 +620,11 @@ def _normalize_bds_service(payload: dict, key: str) -> dict:
     pool_max_size = _require_positive_int(
         value, "pool_max_size", default=_BDS_DEFAULTS.pool_max_size
     )
-    if pool_min_size > pool_max_size:
-        raise ValueError(f"{key}.pool_min_size must be <= pool_max_size")
     catchup_poll_seconds = _require_float(
         value,
         "catchup_poll_seconds",
         default=_BDS_DEFAULTS.catchup_poll_seconds,
     )
-    if catchup_poll_seconds <= 0:
-        raise ValueError(f"{key}.catchup_poll_seconds must be greater than zero")
     return {
         "enabled": _require_bool(value, "enabled", default=RUNTIME_DEFAULTS.bds_enabled),
         "dsn": _require_optional_str(value, "dsn") or "",
@@ -918,123 +887,64 @@ def _normalize_app_log_budgets(payload: dict) -> dict[str, int]:
 
 
 def normalize_node_profile(payload: dict) -> dict:
-    if not isinstance(payload, dict):
-        raise ValueError("node profile must be a JSON object")
-    _reject_node_local_fee_settings(payload)
-    _reject_unknown_fields(
-        payload,
-        allowed={
-            "schema_version",
-            "name",
-            "network",
-            "moniker",
-            "validator_key_ref",
-            "node_image_mode",
-            "node_integrated_image",
-            "node_release_manifest",
-            "stack_dir",
-            "p2p",
-            "genesis",
-            "snapshot_url",
-            "snapshot_signing_keys",
-            "home",
-            "pruning_enabled",
-            "blocks_to_keep",
-            "block_policy_mode",
-            "block_policy_interval",
-            "transaction_trace_logging",
-            "app_log_level",
-            "app_log_json",
-            "app_log_rotation_hours",
-            "app_log_retention_days",
-            "app_log_max_file_mb",
-            "app_log_max_total_mb",
-            "simulation_enabled",
-            "simulation_max_concurrency",
-            "simulation_timeout_ms",
-            "simulation_max_chi",
-            "operator_profile",
-            "services",
-            "advanced",
-        },
-        label="node profile",
-    )
-
-    node_image_mode, node_integrated_image = _validate_node_image_config(
-        mode=_require_optional_node_image_mode(payload, "node_image_mode"),
-        integrated_image=_require_optional_str(payload, "node_integrated_image"),
-    )
-
+    profile = validate_node_profile(payload)
     return {
-        "schema_version": _require_schema_version(payload),
-        "name": _require_str(payload, "name"),
-        "network": _require_str(payload, "network"),
-        "moniker": _require_str(payload, "moniker"),
-        "validator_key_ref": _require_optional_str(
-            payload,
-            "validator_key_ref",
+        "schema_version": profile["schema_version"],
+        "name": profile["name"],
+        "network": profile["network"],
+        "moniker": profile["moniker"],
+        "validator_key_ref": profile.get("validator_key_ref"),
+        "node_image_mode": profile.get("node_image_mode"),
+        "node_integrated_image": profile.get("node_integrated_image"),
+        "node_release_manifest": _normalize_node_release_manifest(profile, "node_release_manifest"),
+        "stack_dir": profile.get("stack_dir"),
+        "p2p": _normalize_p2p(profile),
+        "genesis": _normalize_optional_genesis(profile),
+        "snapshot_url": profile.get("snapshot_url"),
+        "snapshot_signing_keys": profile.get("snapshot_signing_keys", []),
+        "home": profile.get("home"),
+        "pruning_enabled": profile.get("pruning_enabled", RUNTIME_DEFAULTS.pruning_enabled),
+        "blocks_to_keep": profile.get("blocks_to_keep", RUNTIME_DEFAULTS.blocks_to_keep),
+        "block_policy_mode": profile.get("block_policy_mode", DEFAULT_BLOCK_POLICY_MODE),
+        "block_policy_interval": profile.get(
+            "block_policy_interval", DEFAULT_BLOCK_POLICY_INTERVAL
         ),
-        "node_image_mode": node_image_mode,
-        "node_integrated_image": node_integrated_image,
-        "node_release_manifest": _normalize_node_release_manifest(
-            payload,
-            "node_release_manifest",
+        "transaction_trace_logging": profile.get(
+            "transaction_trace_logging", RUNTIME_DEFAULTS.transaction_trace_logging
         ),
-        "stack_dir": _require_optional_str(payload, "stack_dir"),
-        "p2p": _normalize_p2p(payload),
-        "genesis": _normalize_optional_genesis(payload),
-        "snapshot_url": _require_optional_str(payload, "snapshot_url"),
-        "snapshot_signing_keys": _require_str_list(payload, "snapshot_signing_keys"),
-        "home": _require_optional_str(payload, "home"),
-        "pruning_enabled": _require_bool(
-            payload, "pruning_enabled", default=RUNTIME_DEFAULTS.pruning_enabled
+        "app_log_level": profile.get("app_log_level", RUNTIME_DEFAULTS.app_log_level).upper(),
+        "app_log_json": profile.get("app_log_json", RUNTIME_DEFAULTS.app_log_json),
+        "app_log_rotation_hours": profile.get(
+            "app_log_rotation_hours", RUNTIME_DEFAULTS.app_log_rotation_hours
         ),
-        "blocks_to_keep": _require_positive_int(
-            payload, "blocks_to_keep", default=RUNTIME_DEFAULTS.blocks_to_keep
+        "app_log_retention_days": profile.get(
+            "app_log_retention_days", RUNTIME_DEFAULTS.app_log_retention_days
         ),
-        "block_policy_mode": _require_block_policy_mode(payload, "block_policy_mode"),
-        "block_policy_interval": _require_block_policy_interval(payload, "block_policy_interval"),
-        "transaction_trace_logging": _require_bool(
-            payload, "transaction_trace_logging", default=RUNTIME_DEFAULTS.transaction_trace_logging
+        "app_log_max_file_mb": profile.get(
+            "app_log_max_file_mb", RUNTIME_DEFAULTS.app_log_max_file_mb
         ),
-        "app_log_level": _require_app_log_level(payload, "app_log_level"),
-        "app_log_json": _require_bool(
-            payload, "app_log_json", default=RUNTIME_DEFAULTS.app_log_json
+        "app_log_max_total_mb": profile.get(
+            "app_log_max_total_mb", RUNTIME_DEFAULTS.app_log_max_total_mb
         ),
-        "app_log_rotation_hours": _require_positive_int(
-            payload, "app_log_rotation_hours", default=RUNTIME_DEFAULTS.app_log_rotation_hours
+        "simulation_enabled": profile.get(
+            "simulation_enabled", RUNTIME_DEFAULTS.simulation_enabled
         ),
-        "app_log_retention_days": _require_positive_int(
-            payload, "app_log_retention_days", default=RUNTIME_DEFAULTS.app_log_retention_days
+        "simulation_max_concurrency": profile.get(
+            "simulation_max_concurrency", RUNTIME_DEFAULTS.simulation_max_concurrency
         ),
-        **_normalize_app_log_budgets(payload),
-        "simulation_enabled": _require_bool(
-            payload, "simulation_enabled", default=RUNTIME_DEFAULTS.simulation_enabled
+        "simulation_timeout_ms": profile.get(
+            "simulation_timeout_ms", RUNTIME_DEFAULTS.simulation_timeout_ms
         ),
-        "simulation_max_concurrency": _require_positive_int(
-            payload,
-            "simulation_max_concurrency",
-            default=RUNTIME_DEFAULTS.simulation_max_concurrency,
+        # Optional operator cap on one readonly simulation.
+        "simulation_max_chi": profile.get(
+            "simulation_max_chi", RUNTIME_DEFAULTS.simulation_max_chi
         ),
-        "simulation_timeout_ms": _require_positive_int(
-            payload, "simulation_timeout_ms", default=RUNTIME_DEFAULTS.simulation_timeout_ms
-        ),
-        # Optional operator cap on one readonly simulation. Unset, the node
-        # simulates with the chain's max_tx_chi; a value only ever lowers it.
-        "simulation_max_chi": _require_optional_positive_int(
-            payload, "simulation_max_chi", default=RUNTIME_DEFAULTS.simulation_max_chi
-        ),
-        "operator_profile": _require_optional_choice(
-            payload,
-            "operator_profile",
-            supported=SUPPORTED_OPERATOR_PROFILES,
-            default=None,
-        ),
+        "operator_profile": profile.get("operator_profile"),
         "services": _normalize_services(
-            payload,
+            profile,
             intentkit_network_id_default=None,
         ),
-        "advanced": _normalize_advanced_runtime(payload),
+        "advanced": _normalize_advanced_runtime(profile),
     }
 
 
