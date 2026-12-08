@@ -1612,16 +1612,34 @@ class ClientCommandTests(unittest.TestCase):
         # Scripts (set -e) rely on the exit code: a rejected or failed
         # transaction must not exit 0, and the JSON result is still printed.
         cases = (
-            ("admitted, not awaited", {"submitted": True, "accepted": True}, 0),
-            ("async, outcome unknown", {"submitted": True, "accepted": None}, 0),
-            ("executed", {"accepted": True, "finalized": True, "receipt": {"success": True}}, 0),
-            ("rejected by CheckTx", {"submitted": True, "accepted": False}, 1),
+            ("admitted, not awaited", {"submitted": True, "admission": "accepted"}, 0),
+            ("async, outcome unknown", {"submitted": True, "admission": "unknown"}, 0),
             (
-                "executed and failed",
-                {"accepted": True, "finalized": True, "receipt": {"success": False}},
+                "executed",
+                {"admission": "unknown", "finalized": True, "receipt": {"success": True}},
+                0,
+            ),
+            ("rejected by CheckTx", {"submitted": True, "admission": "rejected"}, 1),
+            (
+                "no CheckTx response because submission refused",
+                {"submitted": False, "admission": "unknown"},
                 1,
             ),
-            ("commit not finalized", {"mode": "commit", "accepted": True, "finalized": False}, 1),
+            (
+                "executed and failed",
+                {"admission": "unknown", "finalized": True, "receipt": {"success": False}},
+                1,
+            ),
+            (
+                "commit not finalized",
+                {"mode": "commit", "admission": "accepted", "finalized": False},
+                1,
+            ),
+            (
+                "commit has no receipt",
+                {"mode": "commit", "admission": "accepted", "finalized": True},
+                1,
+            ),
         )
         for name, result, expected in cases:
             for command in (
