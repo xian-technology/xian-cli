@@ -1530,6 +1530,7 @@ class ClientCommandTests(unittest.TestCase):
         fake_client = _FakeContextClient(
             send_tx={
                 "submitted": True,
+                "admission": "accepted",
                 "tx_hash": "ABC123",
                 "mode": "checktx",
             }
@@ -1583,7 +1584,9 @@ class ClientCommandTests(unittest.TestCase):
     def test_client_tx_send_forwards_only_options_the_sdk_accepts(self) -> None:
         # Automatic chi is the SDK's fixed rule (estimate + 2-chi margin); the
         # SDK has no headroom options, so the CLI must not forward any.
-        fake_client = _FakeContextClient(send_tx={"submitted": True, "tx_hash": "ABC123"})
+        fake_client = _FakeContextClient(
+            send_tx={"submitted": True, "admission": "accepted", "tx_hash": "ABC123"}
+        )
         with (
             patch("xian_cli.client.handlers._make_client", return_value=fake_client),
             patch("xian_cli.client.handlers._build_wallet", return_value=object()),
@@ -1671,6 +1674,7 @@ class ClientCommandTests(unittest.TestCase):
         fake_client = _FakeContextClient(
             submit_contract={
                 "submitted": True,
+                "admission": "accepted",
                 "tx_hash": "DEF456",
                 "mode": "checktx",
             }
@@ -1753,6 +1757,7 @@ class ClientCommandTests(unittest.TestCase):
         fake_client = _FakeContextClient(
             send={
                 "submitted": True,
+                "admission": "unknown",
                 "tx_hash": "XYZ789",
                 "mode": "async",
             }
@@ -1795,7 +1800,7 @@ class ClientCommandTests(unittest.TestCase):
     def test_client_tx_transfer_uses_private_key_env(self) -> None:
         account = Ed25519Account.generate()
         fake_client = _FakeContextClient(
-            send={"submitted": True, "tx_hash": "XYZ789", "mode": "async"}
+            send={"submitted": True, "admission": "unknown", "tx_hash": "XYZ789", "mode": "async"}
         )
         with (
             patch(
