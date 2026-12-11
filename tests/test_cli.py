@@ -949,7 +949,6 @@ class _FakeContextClient:
         self.responses = responses
         self.send_tx_calls = []
         self.submit_contract_calls = []
-        self.send_calls = []
         self.call_calls = []
 
     def __enter__(self):
@@ -1000,17 +999,6 @@ class _FakeContextClient:
             }
         )
         return self.responses["submit_contract"]
-
-    def send(self, amount, to_address, token="currency", **kwargs):
-        self.send_calls.append(
-            {
-                "amount": amount,
-                "to_address": to_address,
-                "token": token,
-                **kwargs,
-            }
-        )
-        return self.responses["send"]
 
 
 class ClientCommandTests(unittest.TestCase):
@@ -1649,7 +1637,7 @@ class ClientCommandTests(unittest.TestCase):
                 ["send", "currency", "approve", "--kwargs-json", '{"to":"bob","amount":7}'],
                 ["transfer", "bob", "1"],
             ):
-                fake_client = _FakeContextClient(send_tx=result, send=result)
+                fake_client = _FakeContextClient(send_tx=result)
                 stdout = io.StringIO()
                 with (
                     self.subTest(name=name, command=command[0]),
@@ -1755,7 +1743,7 @@ class ClientCommandTests(unittest.TestCase):
 
     def test_client_tx_transfer(self) -> None:
         fake_client = _FakeContextClient(
-            send={
+            send_tx={
                 "submitted": True,
                 "admission": "unknown",
                 "tx_hash": "XYZ789",
@@ -1782,25 +1770,34 @@ class ClientCommandTests(unittest.TestCase):
                         "--node-url",
                         "http://node.example",
                         "bob",
-                        "1.25",
+                        "1.000000000000000000000000000001",
                         "--token",
                         "currency",
+                        "--nonce",
+                        "42",
                     ]
                 )
 
         self.assertEqual(exit_code, 0)
         payload = json.loads(stdout.getvalue())
         self.assertEqual(payload["tx_hash"], "XYZ789")
-        self.assertEqual(len(fake_client.send_calls), 1)
-        call = fake_client.send_calls[0]
-        self.assertEqual(call["amount"], "1.25")
-        self.assertEqual(call["to_address"], "bob")
-        self.assertEqual(call["token"], "currency")
+        self.assertEqual(len(fake_client.send_tx_calls), 1)
+        call = fake_client.send_tx_calls[0]
+        self.assertEqual(call["contract"], "currency")
+        self.assertEqual(call["function"], "transfer")
+        self.assertEqual(call["kwargs"]["to"], "bob")
+        self.assertEqual(str(call["kwargs"]["amount"]), "1.000000000000000000000000000001")
+        self.assertEqual(call["nonce"], 42)
 
     def test_client_tx_transfer_uses_private_key_env(self) -> None:
         account = Ed25519Account.generate()
         fake_client = _FakeContextClient(
-            send={"submitted": True, "admission": "unknown", "tx_hash": "XYZ789", "mode": "async"}
+            send_tx={
+                "submitted": True,
+                "admission": "unknown",
+                "tx_hash": "XYZ789",
+                "mode": "async",
+            }
         )
         with (
             patch(

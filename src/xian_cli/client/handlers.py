@@ -13,6 +13,7 @@ import xian_py.transaction as tx_api
 from xian_py import XianClientConfig
 from xian_py.wallet import Wallet
 from xian_py.xian import Xian
+from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 
 from xian_cli.output import emit_json, to_jsonable
 from xian_cli.secret_files import load_secret_from_args, secure_write_text
@@ -110,6 +111,7 @@ def _infer_contract_module_name(source_path: str) -> str:
 def _submission_kwargs(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "chi": getattr(args, "chi", None),
+        "nonce": getattr(args, "nonce", None),
         "mode": getattr(args, "mode", None),
         "wait_for_tx": getattr(args, "wait_for_tx", None),
         "timeout_seconds": getattr(args, "timeout_seconds", None),
@@ -247,7 +249,6 @@ def handle_tx_send(args: argparse.Namespace) -> int:
             contract=args.contract,
             function=args.function,
             kwargs=kwargs,
-            nonce=args.nonce,
             **_submission_kwargs(args),
         )
     return _emit_submission(result)
@@ -272,7 +273,6 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
             name,
             code,
             args=constructor_args or None,
-            nonce=args.nonce,
             **_submission_kwargs(args),
         )
     return _emit_submission(result)
@@ -280,11 +280,12 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
 
 def handle_tx_transfer(args: argparse.Namespace) -> int:
     wallet = _build_wallet(args)
+    amount = ContractingDecimal(canonical_fixed(args.amount))
     with _make_client(args, wallet=wallet) as client:
-        result = client.send(
-            amount=args.amount,
-            to_address=args.to,
-            token=args.token,
+        result = client.send_tx(
+            contract=args.token,
+            function="transfer",
+            kwargs={"to": args.to, "amount": amount},
             **_submission_kwargs(args),
         )
     return _emit_submission(result)
