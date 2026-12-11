@@ -23,6 +23,7 @@ import pytest
 from snapshot_test_support import stopped_home_proof
 from xian_accounts import Ed25519Account
 from xian_py import XianAsync, XianClientConfig
+from xian_py.exception import TxTimeoutError
 from xian_py.models import IndexedBlock, IndexedTransaction, TransactionReceipt
 from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.time import Datetime
@@ -1866,6 +1867,28 @@ class ClientCommandTests(unittest.TestCase):
         self.assertIn("xian: error:", error)
         self.assertIn("node URL is required", error)
         self.assertNotIn("Traceback", error)
+
+    def test_console_main_preserves_transaction_identity_on_receipt_timeout(self) -> None:
+        tx_hash = "A" * 64
+        stderr = io.StringIO()
+        argv = ["xian", "client", "tx", "transfer", "bob", "1", "--wait-for-tx"]
+        timeout = TxTimeoutError("Timed out waiting for transaction", details={"tx_hash": tx_hash})
+        fake_client = _FakeContextClient()
+        with (
+            patch.object(sys, "argv", argv),
+            patch("xian_cli.client.handlers._build_wallet", return_value=object()),
+            patch("xian_cli.client.handlers._make_client", return_value=fake_client),
+            patch.object(fake_client, "send_tx", side_effect=timeout),
+            redirect_stderr(stderr),
+        ):
+            exit_code = main()
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn(
+            f"xian: error: Timed out waiting for transaction (transaction {tx_hash})",
+            stderr.getvalue(),
+        )
+        self.assertNotIn("Traceback", stderr.getvalue())
 
 
 class ClientOutputTests(unittest.TestCase):

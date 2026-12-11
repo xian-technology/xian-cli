@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from xian_py.exception import XianException
+
 from xian_cli.commands import catalog, doctor, network, node, recovery, setup
 from xian_cli.commands.node_context import _resolve_stack_dir_from_profile
 from xian_cli.models import read_node_profile
@@ -80,10 +82,16 @@ def main(argv: list[str] | None = None) -> int:
         RuntimeError,
         ValueError,
         subprocess.SubprocessError,
+        XianException,
     ) as exc:
         if _should_raise_cli_errors(argv):
             raise
-        print(f"xian: error: {exc}", file=sys.stderr)
+        message = str(exc)
+        if isinstance(exc, XianException):
+            tx_hash = exc.details.get("tx_hash")
+            if isinstance(tx_hash, str) and tx_hash and tx_hash not in message:
+                message = f"{message} (transaction {tx_hash})"
+        print(f"xian: error: {message}", file=sys.stderr)
         return 1
 
 
