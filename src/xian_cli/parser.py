@@ -221,7 +221,8 @@ def add_node_profile_runtime_args(
 
 
 def _register_snapshot_commands(subparsers) -> None:
-    snapshot_parser = subparsers.add_parser("snapshot", help="snapshot tools")
+    snapshot_parser = subparsers.add_parser("snapshot", help="historical CometBFT snapshot tools")
+    snapshot_parser.set_defaults(requires_legacy_stack=True)
     snapshot_subparsers = snapshot_parser.add_subparsers(dest="snapshot_command", required=True)
 
     restore_parser = snapshot_subparsers.add_parser(
@@ -296,7 +297,11 @@ def _register_snapshot_commands(subparsers) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="xian",
-        description="Operator CLI for Xian networks and nodes",
+        description="Operator CLI for Malachite Xian networks and nodes",
+        epilog=(
+            "Use 'xian network localnet' to run a native development network or "
+            "'xian node malachite prepare' to prepare a native deployment."
+        ),
     )
     parser.add_argument(
         "--version",
@@ -455,7 +460,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     contract_bundle_validate_parser.set_defaults(handler_name="_handle_contract_bundle_validate")
 
-    create_parser = network_subparsers.add_parser("create", help="create a new network manifest")
+    create_parser = network_subparsers.add_parser(
+        "create", help="create a historical CometBFT manifest"
+    )
     create_parser.add_argument("name", help="network name")
     create_parser.add_argument(
         "--base-dir",
@@ -636,10 +643,10 @@ def build_parser() -> argparse.ArgumentParser:
             "validate inputs and print the planned manifest path and profile without writing files"
         ),
     )
-    create_parser.set_defaults(handler_name="_handle_network_create")
+    create_parser.set_defaults(handler_name="_handle_network_create", requires_legacy_stack=True)
 
     join_parser = network_subparsers.add_parser(
-        "join", help="create a node profile for joining an existing network"
+        "join", help="create a node profile for a historical CometBFT network"
     )
     join_parser.add_argument("name", help="local profile name")
     join_parser.add_argument(
@@ -765,7 +772,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=("validate inputs and print the planned node profile path without writing files"),
     )
-    join_parser.set_defaults(handler_name="_handle_network_join")
+    join_parser.set_defaults(handler_name="_handle_network_join", requires_legacy_stack=True)
 
     operator_bundle_parser = network_subparsers.add_parser(
         "package-operator-bundle",
@@ -798,9 +805,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     operator_bundle_parser.add_argument(
         "--bootstrap-seed",
-        help=(
-            "bootstrap seed in <node_id>@<host>:26656 format to include in the bundle and manifest"
-        ),
+        help="historical CometBFT bootstrap seed in <node_id>@<host>:26656 format",
     )
     operator_bundle_parser.add_argument(
         "--archive",
@@ -810,7 +815,8 @@ def build_parser() -> argparse.ArgumentParser:
     operator_bundle_parser.add_argument("--force", action="store_true")
     operator_bundle_parser.set_defaults(handler_name="_handle_network_package_operator_bundle")
 
-    setup_parser = subparsers.add_parser("setup", help="guided setup workflows")
+    setup_parser = subparsers.add_parser("setup", help="historical CometBFT setup")
+    setup_parser.set_defaults(requires_legacy_stack=True)
     setup_subparsers = setup_parser.add_subparsers(dest="setup_command", required=True)
 
     setup_node_parser = setup_subparsers.add_parser(
@@ -982,13 +988,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     setup_node_parser.set_defaults(handler_name="_handle_setup_node")
 
-    node_parser = subparsers.add_parser("node", help="node lifecycle")
+    node_parser = subparsers.add_parser("node", help="prepare a native Malachite node")
+    node_parser.set_defaults(requires_legacy_stack=True)
     node_subparsers = node_parser.add_subparsers(dest="node_command", required=True)
     register_malachite_commands(node_subparsers)
 
-    init_parser = node_subparsers.add_parser(
-        "init", help="materialize a node home from manifests and keys"
-    )
+    init_parser = node_subparsers.add_parser("init", help="materialize a historical CometBFT home")
     init_parser.add_argument("name", help="node profile name")
     init_parser.add_argument(
         "--base-dir",
@@ -1045,7 +1050,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init_parser.set_defaults(handler_name="_handle_node_init")
 
-    start_parser = node_subparsers.add_parser("start", help="start a node")
+    start_parser = node_subparsers.add_parser("start", help="start a historical CometBFT node")
     start_parser.add_argument("name", help="node profile name")
     start_parser.add_argument(
         "--base-dir",
@@ -1089,7 +1094,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     start_parser.set_defaults(handler_name="_handle_node_start")
 
-    stop_parser = node_subparsers.add_parser("stop", help="stop a node")
+    stop_parser = node_subparsers.add_parser("stop", help="stop a historical CometBFT node")
     stop_parser.add_argument("name", help="node profile name")
     stop_parser.add_argument(
         "--base-dir",
@@ -1122,9 +1127,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     stop_parser.set_defaults(handler_name="_handle_node_stop")
 
-    status_parser = node_subparsers.add_parser(
-        "status", help="inspect node bootstrap and RPC status"
-    )
+    status_parser = node_subparsers.add_parser("status", help="inspect a historical CometBFT node")
     status_parser.add_argument("name", help="node profile name")
     status_parser.add_argument(
         "--base-dir",
@@ -1283,8 +1286,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     recovery_parser = subparsers.add_parser(
         "recovery",
-        help="validated rollback/recovery plan tools",
+        help="historical CometBFT recovery plan tools",
     )
+    recovery_parser.set_defaults(requires_legacy_stack=True)
     recovery_subparsers = recovery_parser.add_subparsers(dest="recovery_command", required=True)
 
     recovery_validate_parser = recovery_subparsers.add_parser(
@@ -1486,6 +1490,6 @@ def build_parser() -> argparse.ArgumentParser:
             "skip backend, RPC, dashboard, and monitoring reachability"
         ),
     )
-    doctor_parser.set_defaults(handler_name="_handle_doctor")
+    doctor_parser.set_defaults(handler_name="_handle_doctor", requires_legacy_stack=True)
 
     return parser

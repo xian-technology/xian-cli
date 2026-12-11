@@ -10,6 +10,8 @@ import pytest
 
 from xian_cli.cli import main
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 CONFIGS_DIR = WORKSPACE_ROOT / "xian-configs"
 FEE_POLICY_KEY = "__fee_policy"

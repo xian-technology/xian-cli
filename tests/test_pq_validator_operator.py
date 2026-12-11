@@ -9,6 +9,8 @@ from xian_cli.commands.node_context import (
     _extract_validator_private_key_hex,
 )
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 
 @pytest.mark.skipif(
     not shutil.which("xian-validator-key"), reason="requires pinned CometBFT helper"

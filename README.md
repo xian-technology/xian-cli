@@ -91,7 +91,16 @@ An optional `--validator-key` enables validator signing with a separate key.
 Transfer the prepared home privately and deploy the signed Malachite image
 with the [native deployment playbook](../xian-deploy/playbooks/malachite.yml).
 
-The following workflows use the manifest-backed CometBFT stack.
+Use `xian network package-operator-bundle` to export the release recipe and
+exact genesis bytes for a Malachite manifest. The bundled manifest records the
+SHA-256 of that file so operators can compare it against the coordinator's
+trusted pin before preparing a home.
+
+## Historical CometBFT Workflows
+
+These commands require the matching archived Stack checkout. Pass it with
+`--stack-dir`. For Malachite, use `xian network localnet` or prepare a fresh
+home with `xian node malachite prepare` and use the native deployment playbook.
 
 Guided node setup:
 
@@ -294,12 +303,10 @@ operations to `xian-stack`, and uses `xian-py` for wallet / RPC automation.
 
 | Goal | Primary commands | Backing repo |
 | --- | --- | --- |
-| Create a local network | `xian network template ...`, `xian network create ...` | `xian-configs`, `xian-abci` |
-| Join an existing network | `xian network join ...` | `xian-configs`, `xian-stack` |
-| Guided node setup | `xian setup node` | `xian-cli`, `xian-configs`, `xian-stack` |
+| Run a local network | `xian network localnet init/start/status/logs/stop` | `xian-stack`, `xian-abci` |
 | Package operator handoff | `xian network package-operator-bundle ...` | `xian-cli`, `xian-configs` |
-| Operate a node | `xian node start/status/health/endpoints/stop ...` | `xian-stack` |
-| Diagnose a setup | `xian doctor ...`, `xian snapshot restore ...` | `xian-stack`, `xian-abci` |
+| Prepare a deployment | `xian node malachite prepare ...` | `xian-abci`, `xian-deploy` |
+| Check workspace prerequisites | `xian doctor` | `xian-cli`, `xian-stack`, `xian-configs` |
 | Validate deployment bundles | `xian contract bundle validate ...` | product or contract repos |
 | Submit contract source | `xian client tx submit-source ...` | product or contract repos, `xian-py` |
 | Script chain interactions | `xian client query/call/simulate/tx ...` | `xian-py` |
@@ -390,13 +397,9 @@ uv run xian client query balance \
 
 ## Capabilities
 
-- key generation and validator material
-- network template discovery
-- network creation and network join flows
-- node initialization, start, stop, and status
-- endpoint and health discovery, including optional dashboard, monitoring,
-  and stack-managed `xian-intentkit` / `xian-dex-automation`
-- snapshot restore and doctor diagnostics
+- native localnet initialization, start, status, logs, and stop
+- hash-verified Malachite node preparation and operator bundles
+- workspace diagnostics and historical profile inspection
 - Xian VM artifact generation from contract source for offline inspection
 - hash-pinned contract-bundle validation
 - wallet, query, call / simulate, and transaction automation via `xian-py`
@@ -410,17 +413,14 @@ to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
 ## Command Groups
 
 - `xian keys ...` — generate validator and account material
-- `xian setup node` — guided wrapper for local node creation or network join
-- `xian network template ...` — inspect reusable network templates
-- `xian network create ...` — create a local / operator-managed network profile
-- `xian network join ...` — join an existing manifest-backed or remote network
+- `xian network localnet ...` — manage a native local development network
 - `xian network package-operator-bundle ...` — package a shareable operator handoff
-- `xian node ...` — initialize, start, stop, inspect, and recover a node profile
+- `xian node malachite prepare ...` — prepare a native node home with exact genesis bytes
 - `xian client ...` — wallet, query, call / simulate, and transaction automation
   including source-backed contract submission
 - `xian contract build-artifacts ...` — build Xian VM artifacts for inspection
 - `xian contract bundle ...` — validate hash-pinned contract bundles
-- `xian doctor ...` — run broader local diagnostics
+- `xian doctor` — inspect workspace prerequisites
 
 ## Validation
 

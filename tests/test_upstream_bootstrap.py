@@ -14,6 +14,8 @@ from xian_cli.commands.doctor import _doctor_cometbft_config_check
 from xian_cli.commands.node_status import _release_summary
 from xian_cli.models import read_network_manifest, read_node_profile, write_json
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 
 def release() -> dict:
     return {

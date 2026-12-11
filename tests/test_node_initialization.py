@@ -14,6 +14,8 @@ from snapshot_test_support import stopped_home_proof
 from xian_cli.abci_bridge import get_node_setup_module
 from xian_cli.cli import main
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 
 def initialization_profile(case):
     profile = {"moniker": "validator", "validator_key_ref": "keys/profile.json", "home": "home"}
@@ -152,6 +154,7 @@ def test_initialization_preserves_every_effective_option(tmp_path, case):
 
 
 def test_explicit_paths_and_snapshot_follow_the_same_initialization_plan(tmp_path):
+    (tmp_path / "stack").mkdir()
     _, setup, restore, result = observe_initialization(
         tmp_path,
         "defaults",

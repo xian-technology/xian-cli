@@ -5,8 +5,16 @@ from pathlib import Path
 
 from xian_cli.abci_bridge import get_node_setup_module
 from xian_cli.commands.node_options import app_metrics_host_address, app_metrics_host_port
-from xian_cli.models import SUPPORTED_NODE_IMAGE_MODES, write_json
+from xian_cli.models import SUPPORTED_NODE_IMAGE_MODES, is_malachite_release, write_json
 from xian_cli.secret_files import ensure_secret_dir, validate_secret_output
+
+
+def _require_cometbft_network(*manifests: dict) -> None:
+    if any(is_malachite_release(manifest.get("node_release_manifest")) for manifest in manifests):
+        raise ValueError(
+            "This manifest selects Malachite. Use `xian node malachite prepare` "
+            "and the native xian-deploy playbook."
+        )
 
 
 def _block_age_seconds(block_time: object) -> float | None:

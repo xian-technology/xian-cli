@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from urllib.error import URLError
 
+import pytest
 from snapshot_test_support import stopped_home_proof
 from xian_accounts import Ed25519Account
 from xian_py import XianAsync, XianClientConfig
@@ -52,11 +53,13 @@ from xian_cli.runtime import (
     wait_for_rpc_ready,
 )
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 TEST_FIXTURE_GENESIS = Path(__file__).resolve().parent / "fixtures" / "genesis.json"
 CANONICAL_LOCAL_MANIFEST = WORKSPACE_ROOT / "xian-configs" / "networks" / "local" / "manifest.json"
 CANONICAL_NODE_RELEASE_MANIFEST = json.loads(
-    (WORKSPACE_ROOT / "xian-stack" / "release-manifest.json").read_text(encoding="utf-8")
+    (WORKSPACE_ROOT / "xian-stack" / "release-manifest.cometbft.json").read_text(encoding="utf-8")
 )
 CANONICAL_RELEASE_INTEGRATED_IMAGE = (
     "ghcr.io/xian-technology/xian-node@sha256:"

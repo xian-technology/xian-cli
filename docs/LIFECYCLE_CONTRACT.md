@@ -8,7 +8,18 @@
 
 The external UX should stay smaller than the internal lifecycle.
 
-Primary commands:
+Primary Malachite commands:
+
+- `xian network localnet init/start/status/logs/stop`
+- `xian network package-operator-bundle`
+- `xian node malachite prepare`
+
+`node malachite prepare` verifies the exact genesis file against a trusted
+SHA-256 before creating a private home for the native release. Preparation emits
+public deployment metadata and keeps private key files in the home. Use
+the native `xian-deploy` playbook for deployment lifecycle operations.
+
+Historical commands require the matching archived CometBFT Stack checkout:
 
 - `xian keys validator generate`
 - `xian keys validator prove`
@@ -16,8 +27,6 @@ Primary commands:
 - `xian network template show`
 - `xian network create`
 - `xian network join`
-- `xian network localnet init/start/status/logs/stop`
-- `xian node malachite prepare`
 - `xian node init`
 - `xian node start`
 - `xian node stop`
@@ -39,11 +48,6 @@ Command intent:
   the operator declares additional initial validators.
 - `network join` defines a local node profile for an existing network and may
   initialize the node immediately.
-- `node malachite prepare` uses an agreed fresh genesis and verifies an exact
-  SHA-256 pin before creating a private home for the native release image. The
-  native executable generates and validates identities. Validators have an
-  additional consensus key. Preparation emits public deployment metadata and
-  keeps private key files in the home.
 - `node init` performs all preparation stages needed before startup.
 - `node status` reports local bootstrap state, backend runtime state, and
   optional live RPC status.
@@ -75,7 +79,7 @@ The CLI uses schema 1 of the stack backend request, with command names
 contains explicitly supplied options in snake case. The CLI resolves path
 options from the invoking directory before passing them to the stack.
 
-### Supported Bootstrap and Upstream Provenance
+### Historical CometBFT Bootstrap and Upstream Provenance
 
 Manifest-backed nodes support stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
 or a verified full-node-store snapshot. Managed CometBFT configuration sets

@@ -4,10 +4,13 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from xian_cli.cli import main
+
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
 
 
 @pytest.mark.parametrize("bds_enabled", [False, True])
@@ -145,7 +148,10 @@ def test_node_joined_from_the_bundle_is_operated_with_base_dir_alone(tmp_path, c
         encoding="utf-8",
     )
     cli.chmod(0o700)
-    (tmp_path / "xian-stack").mkdir()
+    stack = tmp_path / "xian-stack"
+    stack.mkdir()
+    historical = Path(__file__).resolve().parents[2] / "xian-stack/release-manifest.cometbft.json"
+    (stack / "release-manifest.json").write_bytes(historical.read_bytes())
     result = subprocess.run(
         ["bash", str(bundle / "participant-join.sh")],
         env={

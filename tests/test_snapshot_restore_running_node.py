@@ -10,6 +10,8 @@ from snapshot_test_support import stopped_home_proof
 
 from xian_cli.cli import main
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 SNAPSHOT_URL = "https://example.invalid/snapshot-manifest.json"
 
 

@@ -17,6 +17,8 @@ from xian_cli.abci_bridge import get_node_setup_module
 from xian_cli.cli import main
 from xian_cli.models import normalize_network_manifest
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
 CONFIGS_DIR = WORKSPACE_ROOT / "xian-configs"
 GenesisIntegrityError = get_node_setup_module().GenesisIntegrityError

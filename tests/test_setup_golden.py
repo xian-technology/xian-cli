@@ -8,7 +8,11 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
+import pytest
+
 from xian_cli.cli import main
+
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
 
 
 class GoldenSetupPlanTests(unittest.TestCase):

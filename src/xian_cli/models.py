@@ -3,6 +3,7 @@ from __future__ import annotations
 import decimal
 import json
 import math
+import re
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -360,6 +361,65 @@ def _normalize_release_components(components_raw: object, key: str) -> dict[str,
     return components
 
 
+_MALACHITE_RELEASE_COMPONENTS = {"xian-abci", "xian-configs", "xian-contracting", "xian-py"}
+_VERSION_PIN = r"[0-9]+\.[0-9]+\.[0-9]+"
+_IMAGE_PIN = r"[^@\s]+@sha256:[0-9a-f]{64}"
+_MALACHITE_BUILD_PINS = {
+    "python_image": _IMAGE_PIN,
+    "rust_image": _IMAGE_PIN,
+    "uv_image": _IMAGE_PIN,
+    "debian_snapshot": r"\S+",
+    "source_date_epoch": r"\S+",
+    "pip_version": r"\S+",
+    "packaging_version": r"\S+",
+    "wheel_version": r"\S+",
+    "maturin_version": r"\S+",
+    "malachite_version": _VERSION_PIN,
+    "malachite_cargo_lock_sha256": r"[0-9a-f]{64}",
+}
+
+
+def _validate_malachite_component_pins(components: dict, key: str) -> None:
+    _reject_unknown_fields(
+        components, allowed=_MALACHITE_RELEASE_COMPONENTS | {"xian-js"}, label=key
+    )
+    for name in sorted(_MALACHITE_RELEASE_COMPONENTS | components.keys()):
+        component = _require_object(components, name)
+        label = f"{key}.{name}"
+        _reject_unknown_fields(component, allowed={"repository", "ref"}, label=label)
+        if not re.fullmatch(
+            r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", _require_str(component, "repository")
+        ):
+            raise ValueError(f"{label}.repository must be an owner/repository identifier")
+        if not re.fullmatch(r"[0-9a-f]{40}", _require_str(component, "ref")):
+            raise ValueError(f"{label}.ref must be a full lowercase commit SHA")
+
+
+def _read_malachite_release_manifest(value: dict, key: str) -> dict:
+    _reject_unknown_fields(
+        value, allowed={"schema_version", "consensus", "components", "build", "images"}, label=key
+    )
+    if value.get("consensus") != {"engine": "malachite"}:
+        raise ValueError(f"{key}.consensus.engine must be malachite")
+
+    _validate_malachite_component_pins(_require_object(value, "components"), f"{key}.components")
+    build = _require_object(value, "build")
+    _reject_unknown_fields(build, allowed=set(_MALACHITE_BUILD_PINS), label=f"{key}.build")
+    for name, pattern in _MALACHITE_BUILD_PINS.items():
+        if not re.fullmatch(pattern, _require_str(build, name)):
+            raise ValueError(f"{key}.build.{name} must have a pinned value")
+
+    images = _require_object(value, "images")
+    _reject_unknown_fields(images, allowed={"integrated"}, label=f"{key}.images")
+    if not re.fullmatch(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", _require_str(images, "integrated")):
+        raise ValueError(f"{key}.images.integrated must be a container repository name")
+    return deepcopy(value)
+
+
+def is_malachite_release(release: dict | None) -> bool:
+    return release is not None and release.get("consensus") == {"engine": "malachite"}
+
+
 def _normalize_node_release_manifest(
     payload: dict,
     key: str,
@@ -369,8 +429,13 @@ def _normalize_node_release_manifest(
         return None
     if not isinstance(value, dict):
         raise ValueError(f"{key} must be an object when provided")
-    if type(value.get("schema_version")) is not int or value["schema_version"] != SCHEMA_VERSION:
-        raise ValueError(f"{key}.schema_version must be {SCHEMA_VERSION}")
+    version = value.get("schema_version")
+    if type(version) is not int or version not in {1, 2}:
+        raise ValueError(f"{key}.schema_version must be 1 (CometBFT) or 2 (Malachite)")
+    if version == 2:
+        return _read_malachite_release_manifest(value, key)
+    if "consensus" in value:
+        raise ValueError(f"{key}.consensus requires schema_version 2")
 
     components = _normalize_release_components(value.get("components"), key)
 
@@ -841,6 +906,8 @@ def normalize_network_manifest(payload: dict) -> dict:
         mode=_require_node_image_mode(payload, "node_image_mode"),
         integrated_image=_require_optional_str(payload, "node_integrated_image"),
     )
+    release = _normalize_node_release_manifest(payload, "node_release_manifest")
+    block_policy = _normalize_network_block_policy(payload, release)
 
     return {
         "schema_version": _require_schema_version(payload),
@@ -852,8 +919,7 @@ def normalize_network_manifest(payload: dict) -> dict:
         "snapshot_url": _require_optional_str(payload, "snapshot_url"),
         "snapshot_signing_keys": _require_str_list(payload, "snapshot_signing_keys"),
         "p2p": _normalize_p2p(payload),
-        "block_policy_mode": _require_block_policy_mode(payload, "block_policy_mode"),
-        "block_policy_interval": _require_block_policy_interval(payload, "block_policy_interval"),
+        **block_policy,
         "node_image_mode": node_image_mode,
         "node_integrated_image": node_integrated_image,
         "privacy_artifact_catalog": _normalize_privacy_artifact_catalog(
@@ -867,11 +933,21 @@ def normalize_network_manifest(payload: dict) -> dict:
         ),
         "runtime_features": _normalize_runtime_features(payload),
         "fee_policy": _normalize_manifest_fee_policy(payload, genesis),
-        "node_release_manifest": _normalize_node_release_manifest(
-            payload,
-            "node_release_manifest",
-        ),
+        "node_release_manifest": release,
     }
+
+
+def _normalize_network_block_policy(payload: dict, release: dict | None) -> dict:
+    if not is_malachite_release(release):
+        return {
+            "block_policy_mode": _require_block_policy_mode(payload, "block_policy_mode"),
+            "block_policy_interval": _require_block_policy_interval(
+                payload, "block_policy_interval"
+            ),
+        }
+    if payload.keys() & {"block_policy_mode", "block_policy_interval"}:
+        raise ValueError("block_policy_mode and block_policy_interval apply only to CometBFT")
+    return {}
 
 
 def _normalize_app_log_budgets(payload: dict) -> dict[str, int]:

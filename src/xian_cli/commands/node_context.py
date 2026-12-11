@@ -12,7 +12,7 @@ from xian_cli.abci_bridge import (
     get_genesis_builder_module,
     get_node_admin_module,
 )
-from xian_cli.commands.common import _stack_runtime_profile_kwargs
+from xian_cli.commands.common import _require_cometbft_network, _stack_runtime_profile_kwargs
 from xian_cli.config_repo import (
     resolve_configs_dir,
     resolve_network_manifest_path,
@@ -446,4 +446,5 @@ def _load_profile_and_network(
         configs_dir=configs_dir,
     )
     network = read_network_manifest(network_path)
+    _require_cometbft_network(profile, network)
     return profile_path, profile, network_path, network

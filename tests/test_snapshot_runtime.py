@@ -11,6 +11,8 @@ from xian_cli.cli import main
 from xian_cli.commands import node_context, recovery
 from xian_cli.models import write_json
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 
 @pytest.fixture(autouse=True)
 def no_live_global_docker_queries(monkeypatch):

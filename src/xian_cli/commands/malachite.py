@@ -106,6 +106,7 @@ def _prepare(args: argparse.Namespace) -> int:
 
 def register_malachite_commands(node_subparsers) -> None:
     malachite = node_subparsers.add_parser("malachite", help="prepare a native Malachite node")
+    malachite.set_defaults(requires_legacy_stack=False)
     commands = malachite.add_subparsers(dest="malachite_command", required=True)
     prepare = commands.add_parser("prepare", help="prepare a new node home for a fresh chain")
     prepare.add_argument("--home", required=True, type=Path)

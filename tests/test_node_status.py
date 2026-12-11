@@ -9,6 +9,8 @@ import pytest
 from xian_cli.cli import main
 from xian_cli.commands import node
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 BASELINE = json.loads((Path(__file__).parent / "fixtures/node_status_baseline.json").read_text())
 
 

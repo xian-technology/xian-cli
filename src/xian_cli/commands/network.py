@@ -19,6 +19,7 @@ from xian_cli.commands.common import (
     _default_network_manifest_path,
     _effective_node_release_manifest,
     _pick_template_value,
+    _require_cometbft_network,
     _resolve_node_image_settings,
     _resolve_output_path,
     _stringify_path_for_profile,
@@ -36,6 +37,7 @@ from xian_cli.config_repo import resolve_network_manifest_path
 from xian_cli.models import (
     NetworkManifest,
     NodeProfile,
+    is_malachite_release,
     normalize_network_manifest,
     read_json,
     read_network_manifest,
@@ -808,6 +810,7 @@ def _handle_network_join(args: argparse.Namespace) -> int:
         configs_dir=args.configs_dir,
     )
     network = read_network_manifest(network_path)
+    _require_cometbft_network(network)
     _validate_join_flags(args)
     target = _resolve_output_path(
         base_dir=base_dir,
@@ -1106,6 +1109,36 @@ def _operator_bundle_bootstrap_seed(explicit_seed: str | None, bundled_manifest:
     return p2p_seeds[0] if p2p_seeds else _SEED_PLACEHOLDER
 
 
+def _write_malachite_operator_notes(output_dir: Path, network: dict, *, force: bool) -> None:
+    network_dir = f"networks/{network['name']}"
+    genesis_argument = shlex.quote(f"./{network_dir}/genesis.json")
+    _write_text_file(
+        output_dir / "README.md",
+        f"""# {network["name"]} Malachite operator bundle
+
+This bundle contains the network manifest and exact genesis bytes for
+`{network["chain_id"]}`. It carries no private keys or node data.
+
+Before preparing a home, confirm the genesis SHA-256 through a separate
+trusted channel. The bundle records `{network["genesis_sha256"]}` for
+`{network_dir}/genesis.json`.
+
+```bash
+xian node malachite prepare \\
+  --home ./prepared-node --moniker "$NODE_NAME" \\
+  --genesis {genesis_argument} --genesis-sha256 "$GENESIS_SHA256" \\
+  --private-ip "$PRIVATE_IP" --network-key ./network.key \\
+  --peer "$CONSENSUS_PEER" --relay-peer "$TRANSACTION_PEER"
+```
+
+Use the native Malachite deployment playbook in `xian-deploy` to run the
+prepared home. Check peer identities and separate validator signing inputs
+with the network coordinator before starting a validator.
+""",
+        force=force,
+    )
+
+
 def _copy_operator_privacy_catalog(
     bundled_manifest: dict, *, manifest_path: Path, output_dir: Path, force: bool
 ) -> str | None:
@@ -1177,6 +1210,9 @@ def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
         configs_dir=args.configs_dir,
     )
     network = read_network_manifest(manifest_path)
+    is_malachite = is_malachite_release(network["node_release_manifest"])
+    if is_malachite and args.bootstrap_seed:
+        raise ValueError("For Malachite, pass --peer and --relay-peer to node malachite prepare")
     output_dir = _operator_bundle_output_dir(args, base_dir=base_dir, network_name=network["name"])
 
     genesis, genesis_ref = _resolve_effective_genesis_payload(
@@ -1196,29 +1232,39 @@ def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
     # command resolves it by name, so the joined node is operated in place.
     bundled_manifest_path = _default_network_manifest_path(output_dir, network["name"])
     network_dir = bundled_manifest_path.parent
+    genesis_path = network_dir / "genesis.json"
     write_json(bundled_manifest_path, bundled_manifest, force=args.force)
-    write_json(
-        network_dir / "genesis.json",
-        genesis,
-        force=args.force,
-        preserve_runtime_types=network["genesis"]["kind"] == "bundle",
-    )
+    if is_malachite:
+        node_setup.write_json(genesis_path, genesis, overwrite=args.force)
+    else:
+        write_json(
+            genesis_path,
+            genesis,
+            force=args.force,
+            preserve_runtime_types=network["genesis"]["kind"] == "bundle",
+        )
     privacy_catalog = _copy_operator_privacy_catalog(
         bundled_manifest, manifest_path=manifest_path, output_dir=network_dir, force=args.force
     )
-    bootstrap_seed = _operator_bundle_bootstrap_seed(args.bootstrap_seed, bundled_manifest)
-    _write_operator_bundle_docs(
-        output_dir,
-        network=bundled_manifest,
-        bootstrap_seed=bootstrap_seed,
-        privacy_catalog=privacy_catalog,
-        force=args.force,
-    )
+    if is_malachite:
+        bootstrap_seed = None
+        _write_malachite_operator_notes(output_dir, bundled_manifest, force=args.force)
+        docs = ["README.md"]
+    else:
+        bootstrap_seed = _operator_bundle_bootstrap_seed(args.bootstrap_seed, bundled_manifest)
+        _write_operator_bundle_docs(
+            output_dir,
+            network=bundled_manifest,
+            bootstrap_seed=bootstrap_seed,
+            privacy_catalog=privacy_catalog,
+            force=args.force,
+        )
+        docs = list(_OPERATOR_BUNDLE_FILES)
     network_files = ["manifest.json", "genesis.json"]
     if privacy_catalog is not None:
         network_files.append(privacy_catalog)
     network_ref = network_dir.relative_to(output_dir)
-    files = [str(network_ref / name) for name in network_files] + list(_OPERATOR_BUNDLE_FILES)
+    files = [str(network_ref / name) for name in network_files] + docs
     write_json(
         output_dir / "operator-bundle.json",
         {
@@ -1243,7 +1289,7 @@ def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
     result = {
         "bundle_dir": str(output_dir),
         "manifest_path": str(bundled_manifest_path),
-        "genesis_path": str(network_dir / "genesis.json"),
+        "genesis_path": str(genesis_path),
         "network": network["name"],
         "chain_id": network["chain_id"],
         "archive_path": archive_path,

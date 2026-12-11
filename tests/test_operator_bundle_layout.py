@@ -10,6 +10,8 @@ import pytest
 
 from xian_cli.cli import main
 
+pytestmark = pytest.mark.usefixtures("historical_stack_release")
+
 CONFIGS_DIR = Path(__file__).resolve().parents[2] / "xian-configs"
 BUNDLED_MANIFEST = "dist/shared-operator-bundle/networks/shared/manifest.json"
 SEED_PLACEHOLDER = "REPLACE_WITH_<node_id>@<public-host>:26656"

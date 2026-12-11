@@ -82,6 +82,34 @@ def resolve_stack_dir(base_dir: Path, explicit: Path | None = None) -> Path:
     )
 
 
+def require_legacy_stack(base_dir: Path, explicit: Path | None) -> None:
+    try:
+        stack_dir = resolve_stack_dir(base_dir, explicit=explicit)
+    except FileNotFoundError:
+        if explicit is not None:
+            raise
+    else:
+        release = _read_stack_release(stack_dir)
+        version = release.get("schema_version")
+        if type(version) is int and version == 1 and "consensus" not in release:
+            return
+
+    raise ValueError(
+        "This command requires a historical CometBFT Stack checkout. "
+        "Use `xian network localnet` for local Malachite development or "
+        "`xian node malachite prepare` and the native xian-deploy playbook for a deployment."
+    )
+
+
+def _read_stack_release(stack_dir: Path) -> dict:
+    path = stack_dir / "release-manifest.json"
+    try:
+        release = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return release if isinstance(release, dict) else {}
+
+
 def default_home_for_backend(*, base_dir: Path, stack_dir: Path | None = None) -> Path:
     resolved_stack_dir = resolve_stack_dir(base_dir, explicit=stack_dir)
     return resolved_stack_dir / ".cometbft"
