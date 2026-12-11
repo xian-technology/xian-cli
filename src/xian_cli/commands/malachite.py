@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import ipaddress
+import json
+import os
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+
+from xian_cli.output import emit_json
+
+# The native seed reader accepts the hex key and surrounding whitespace up to this limit.
+MAX_SEED_FILE_BYTES = 128
+
+
+def _native_node(binary: str | Path, *args: str | Path) -> str:
+    result = subprocess.run(
+        [binary, *args], capture_output=True, text=True, timeout=30, check=False
+    )
+    if result.returncode:
+        raise ValueError(f"{Path(binary).name} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def _private_ipv4(value: str) -> ipaddress.IPv4Address:
+    address = ipaddress.IPv4Address(value)
+    if not any(
+        address in ipaddress.IPv4Network(network)
+        for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+    ):
+        raise argparse.ArgumentTypeError("the node requires an RFC 1918 private peer interface")
+    return address
+
+
+def _copy_key(source: Path, destination: Path) -> None:
+    # The containing home is new, private and reserved before any key is read.
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(source, flags), "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise ValueError(f"Malachite seed must be a regular file: {source}")
+        seed = handle.read(MAX_SEED_FILE_BYTES + 1)
+    if len(seed) > MAX_SEED_FILE_BYTES:
+        raise ValueError(f"Malachite seed file exceeds {MAX_SEED_FILE_BYTES} bytes: {source}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    with os.fdopen(os.open(destination, flags, 0o600), "wb") as handle:
+        handle.write(seed)
+
+
+def _prepare(args: argparse.Namespace) -> int:
+    genesis = args.genesis.read_bytes()
+    digest = hashlib.sha256(genesis).hexdigest()
+    if digest != args.genesis_sha256:
+        raise ValueError("the genesis file differs from the trusted SHA-256")
+    home = args.home.expanduser().absolute()
+    home.mkdir(mode=0o700, parents=True)
+    try:
+        genesis_path = home / "app" / "config" / "genesis.json"
+        genesis_path.parent.mkdir(parents=True)
+        genesis_path.write_bytes(genesis)
+
+        network_key = home / "network.key"
+        if args.network_key is None:
+            _native_node(args.node_bin, "keygen", "--output", network_key)
+        else:
+            _copy_key(args.network_key, network_key)
+        candidate = {
+            "genesis_path": "app/config/genesis.json",
+            "data_dir": "consensus",
+            "network_key": "network.key",
+            "abci_addr": "/run/xian/malachite.sock",
+            "rpc_addr": "127.0.0.1:26657",
+            "p2p_addr": f"/ip4/{args.private_ip}/tcp/26656",
+            "peers": args.peer,
+            "mempool_addr": f"{args.private_ip}:26658",
+            "mempool_peers": args.relay_peer,
+            "moniker": args.moniker,
+        }
+        if args.validator_key is not None:
+            _copy_key(args.validator_key, home / "validator.key")
+            candidate["validator_key"] = "validator.key"
+        elif args.remote_signer_public_key is not None:
+            candidate["remote_signer"] = {
+                "socket": "signer.sock",
+                "public_key": args.remote_signer_public_key,
+            }
+        if args.metrics:
+            candidate["metrics_addr"] = f"{args.private_ip}:26660"
+
+        config_path = home / "node.json"
+        config_path.write_text(json.dumps(candidate, indent=2) + "\n", encoding="utf-8")
+        public = json.loads(_native_node(args.node_bin, "--config", config_path, "check-config"))
+        if (
+            not isinstance(public, dict)
+            or not {"chain_id", "peer_id", "validator_address"} <= public.keys()
+        ):
+            raise ValueError("the native node did not report its deployment identity")
+    except BaseException:
+        shutil.rmtree(home)
+        raise
+    emit_json({**public, "home": str(home), "genesis_sha256": digest})
+    return 0
+
+
+def register_malachite_commands(node_subparsers) -> None:
+    malachite = node_subparsers.add_parser("malachite", help="prepare a native Malachite node")
+    commands = malachite.add_subparsers(dest="malachite_command", required=True)
+    prepare = commands.add_parser("prepare", help="prepare a new node home for a fresh chain")
+    prepare.add_argument("--home", required=True, type=Path)
+    prepare.add_argument("--genesis", required=True, type=Path)
+    prepare.add_argument(
+        "--genesis-sha256", required=True, help="trusted SHA-256 of exact file bytes"
+    )
+    prepare.add_argument("--moniker", required=True)
+    prepare.add_argument("--private-ip", required=True, type=_private_ipv4)
+    prepare.add_argument("--peer", action="append", default=[], help="consensus peer multiaddress")
+    prepare.add_argument(
+        "--relay-peer", action="append", default=[], help="private transaction peer IP:port"
+    )
+    prepare.add_argument("--network-key", type=Path, help="previously generated networking key")
+    signer = prepare.add_mutually_exclusive_group()
+    signer.add_argument("--validator-key", type=Path, help="consensus key file for a validator")
+    signer.add_argument(
+        "--remote-signer-public-key",
+        help="hexadecimal consensus public key for a signer connected at signer.sock",
+    )
+    prepare.add_argument(
+        "--metrics", action="store_true", help="enable metrics on the private interface"
+    )
+    prepare.add_argument("--node-bin", default="xian-malachite", help="released native executable")
+    prepare.set_defaults(handler=_prepare)

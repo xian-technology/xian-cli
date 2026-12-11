@@ -260,6 +260,23 @@ def run_backend_command(
             else _snapshot_backend_options(locals(), snapshot_options)
         ),
     )
+    env = {
+        **os.environ,
+        **({"XIAN_COMETBFT_HOME": str(cometbft_home)} if cometbft_home is not None else {}),
+        # The stack publishes this host address and port to the node's fixed
+        # container address.
+        **_app_metrics_env(app_metrics_host, app_metrics_port),
+    }
+    return run_backend_request(stack_dir, request, stream_stderr=stream_stderr, env=env)
+
+
+def run_backend_request(
+    stack_dir: Path,
+    request: BackendRequest,
+    *,
+    stream_stderr: bool = False,
+    env: Mapping[str, str] | None = None,
+) -> dict:
     cmd = [
         sys.executable,
         str(_backend_script(stack_dir)),
@@ -268,19 +285,12 @@ def run_backend_command(
     ]
 
     try:
-        env = {
-            **os.environ,
-            **({"XIAN_COMETBFT_HOME": str(cometbft_home)} if cometbft_home is not None else {}),
-            # The stack publishes this host address and port to the node's fixed
-            # container address.
-            **_app_metrics_env(app_metrics_host, app_metrics_port),
-        }
         if stream_stderr:
             result = _run_backend_command_with_streamed_stderr(
                 cmd,
                 stack_dir=stack_dir,
                 request=request,
-                env=env,
+                env=os.environ if env is None else env,
             )
         else:
             result = subprocess.run(
@@ -294,11 +304,17 @@ def run_backend_command(
             )
     except subprocess.CalledProcessError as exc:
         detail = exc.stderr.strip() or exc.stdout.strip() or str(exc)
-        raise RuntimeError(f"xian-stack backend command failed ({command}): {detail}") from exc
+        raise RuntimeError(
+            f"xian-stack backend command failed ({request.command}): {detail}"
+        ) from exc
+    message = f"xian-stack backend command returned invalid JSON: {request.command}"
     try:
-        return json.loads(result.stdout)
+        payload = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"xian-stack backend command returned invalid JSON: {command}") from exc
+        raise ValueError(message) from exc
+    if not isinstance(payload, dict):
+        raise ValueError(message)
+    return payload
 
 
 @dataclass(frozen=True)

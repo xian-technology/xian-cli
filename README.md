@@ -56,6 +56,43 @@ Set `XIAN_CLI_VERSION` before either installer to pin a specific release.
 
 ### Common Workflows
 
+Run a fresh Malachite development network from the sibling workspace root
+with the matching `xian-abci` and `xian-stack` checkouts:
+
+```bash
+cargo build --locked --release --manifest-path xian-abci/malachite-node/Cargo.toml
+uv run --project xian-cli xian network localnet init --home ./malachite-dev
+uv run --project xian-cli xian network localnet start --home ./malachite-dev
+uv run --project xian-cli xian network localnet status --home ./malachite-dev
+uv run --project xian-cli xian network localnet stop --home ./malachite-dev
+```
+
+The localnet starts four validators by default and binds RPC to loopback.
+Set `--genesis-profile strict` at init to create a paid, hybrid-account
+network with ML-DSA-65 validators. The `matrict` profile also enables the
+experimental private pool.
+See the [Malachite localnet guide](../xian-docs-web/node/malachite-localnet.md)
+for prerequisites, ports and logs.
+
+For a fresh multi-host Malachite network, use the same reviewed genesis on
+every host. Use `xian-malachite keygen --output <path>` on each host to
+generate a networking key and collect its public peer ID before setting up
+the peer lists.
+
+```bash
+xian node malachite prepare \
+  --home ./prepared-node --moniker replica-1 \
+  --genesis ./genesis.json --genesis-sha256 "$GENESIS_SHA256" \
+  --private-ip "$PRIVATE_IP" --network-key ./network.key \
+  --peer "$CONSENSUS_PEER" --relay-peer "$TRANSACTION_PEER"
+```
+
+An optional `--validator-key` enables validator signing with a separate key.
+Transfer the prepared home privately and deploy the signed Malachite image
+with the [native deployment playbook](../xian-deploy/playbooks/malachite.yml).
+
+The following workflows use the manifest-backed CometBFT stack.
+
 Guided node setup:
 
 ```bash

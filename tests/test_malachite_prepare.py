@@ -1,0 +1,137 @@
+import hashlib
+import json
+import os
+import stat
+
+import pytest
+
+from xian_cli.cli import main
+from xian_cli.commands import malachite
+
+
+def _arguments(tmp_path):
+    genesis = tmp_path / "genesis.json"
+    genesis.write_bytes(b'{"chain_id":"rehearsal"}\n')
+    return [
+        "node",
+        "malachite",
+        "prepare",
+        "--home",
+        str(tmp_path / "node"),
+        "--genesis",
+        str(genesis),
+        "--genesis-sha256",
+        hashlib.sha256(genesis.read_bytes()).hexdigest(),
+        "--private-ip",
+        "10.0.5.2",
+        "--moniker",
+        "validator-2",
+        "--peer",
+        "/ip4/10.0.5.1/tcp/26656/p2p/peer",
+        "--relay-peer",
+        "10.0.5.1:26658",
+    ]
+
+
+def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monkeypatch, capsys):
+    arguments = _arguments(tmp_path)
+    home = tmp_path / "node"
+    key = tmp_path / "consensus.key"
+    seed = b"ab" * 32
+    contents = seed + b"\n" * 64
+    key.write_bytes(contents)
+
+    def native(_binary, *args):
+        if args[:2] == ("keygen", "--output"):
+            assert args[2] == home / "network.key"
+            args[2].touch(mode=0o600)
+            return ""
+        assert args == ("--config", home / "node.json", "check-config")
+        return '{"chain_id":"rehearsal","peer_id":"peer","validator_address":"validator"}'
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    assert main(arguments + ["--validator-key", str(key), "--metrics"]) == 0
+    config = json.loads((home / "node.json").read_text())
+    assert config["genesis_path"] == "app/config/genesis.json"
+    assert config["rpc_addr"] == "127.0.0.1:26657"
+    assert config["p2p_addr"] == "/ip4/10.0.5.2/tcp/26656"
+    assert config["mempool_peers"] == ["10.0.5.1:26658"]
+    assert config["metrics_addr"] == "10.0.5.2:26660"
+    assert config["validator_key"] == "validator.key"
+    assert (home / "validator.key").read_bytes() == contents
+    assert stat.S_IMODE((home / "validator.key").stat().st_mode) == 0o600
+    output = capsys.readouterr().out
+    assert json.loads(output)["peer_id"] == "peer"
+    assert seed.decode() not in output
+
+
+def test_prepare_preserves_existing_home_and_cleans_failed_new_homes(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    home = tmp_path / "node"
+    key = tmp_path / "network.key"
+    key.write_bytes(b"private network seed")
+
+    def native(*_args):
+        raise ValueError("invalid native configuration")
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    with pytest.raises(ValueError, match="invalid native configuration"):
+        main(arguments + ["--network-key", str(key)])
+    assert not home.exists()
+
+    home.mkdir()
+    existing = home / "state"
+    existing.touch()
+    with pytest.raises(FileExistsError):
+        main(arguments)
+    assert existing.is_file()
+
+
+def test_prepare_rejects_genesis_without_verified_pin(tmp_path):
+    arguments = _arguments(tmp_path)
+    pin_index = arguments.index("--genesis-sha256") + 1
+    arguments[pin_index] = "0" * 64
+    with pytest.raises(ValueError, match="trusted SHA-256"):
+        main(arguments)
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_oversized_key_before_native_validation(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    key = tmp_path / "network.key"
+    key.write_bytes(b"a" * 129)
+
+    def native(*_args):
+        pytest.fail("oversized key should be rejected before starting the native executable")
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    with pytest.raises(ValueError, match="seed file exceeds 128 bytes"):
+        main(arguments + ["--network-key", str(key)])
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_nonregular_key(tmp_path):
+    arguments = _arguments(tmp_path)
+    with pytest.raises(ValueError, match="seed must be a regular file"):
+        main(arguments + ["--network-key", os.devnull])
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    home = tmp_path / "node"
+    public_key = "ab" * 32
+
+    def native(_binary, *args):
+        if args[:2] == ("keygen", "--output"):
+            args[2].touch(mode=0o600)
+            return ""
+        assert args == ("--config", home / "node.json", "check-config")
+        return '{"chain_id":"rehearsal","peer_id":"peer","validator_address":"validator"}'
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    assert main(arguments + ["--remote-signer-public-key", public_key]) == 0
+    config = json.loads((home / "node.json").read_text())
+    assert config["remote_signer"] == {"socket": "signer.sock", "public_key": public_key}
+    assert "validator_key" not in config
+    assert not (home / "validator.key").exists()

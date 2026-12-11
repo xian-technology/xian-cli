@@ -16,6 +16,8 @@ Primary commands:
 - `xian network template show`
 - `xian network create`
 - `xian network join`
+- `xian network localnet init/start/status/logs/stop`
+- `xian node malachite prepare`
 - `xian node init`
 - `xian node start`
 - `xian node stop`
@@ -37,6 +39,11 @@ Command intent:
   the operator declares additional initial validators.
 - `network join` defines a local node profile for an existing network and may
   initialize the node immediately.
+- `node malachite prepare` uses an agreed fresh genesis and verifies an exact
+  SHA-256 pin before creating a private home for the native release image. The
+  native executable generates and validates identities. Validators have an
+  additional consensus key. Preparation emits public deployment metadata and
+  keeps private key files in the home.
 - `node init` performs all preparation stages needed before startup.
 - `node status` reports local bootstrap state, backend runtime state, and
   optional live RPC status.
@@ -48,9 +55,29 @@ Command intent:
 
 `node init` should hide most of the current manual steps. It is the boundary between persisted intent and generated runtime state.
 
+### Malachite Localnet
+
+`network localnet` initializes and manages a fresh native development network.
+The stack writes the localnet metadata, genesis, and per-validator homes under
+the selected `--home`. `start`, `status`, `logs`, and `stop` operate on that
+same home. Four validators are created by default. Configuration and process
+lifecycle belong to `xian-stack`.
+
+The `genesis_profile` option selects `standard` (the default), `strict`, or
+`matrict`. The last two profiles create paid genesis with version-2 accounts
+and a homogeneous ML-DSA-65 validator set. Only `matrict` enables the private
+pool. These profiles return `founder_account_file` in their status. The
+`standard` profile returns `founder_key_file` for its Ed25519 founder.
+
+The CLI uses schema 1 of the stack backend request, with command names
+`malachite-localnet-init`, `malachite-localnet-start`, `malachite-localnet-status`,
+`malachite-localnet-logs`, and `malachite-localnet-stop`. The options object
+contains explicitly supplied options in snake case. The CLI resolves path
+options from the invoking directory before passing them to the stack.
+
 ### Supported Bootstrap and Upstream Provenance
 
-Xian supports stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
+Manifest-backed nodes support stock CometBFT and the release-pinned ABCI flush-timer fix. Bootstrap through replay from genesis
 or a verified full-node-store snapshot. Managed CometBFT configuration sets
 `[statesync].enable = false`. Initialization validates an existing `config.toml`
 before overwriting it, and startup validates it before launching the runtime,
