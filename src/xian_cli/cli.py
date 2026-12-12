@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from xian_py.exception import XianException
+from xian_runtime_types.decimal import DecimalOverflowError
 
 from xian_cli.commands import catalog, doctor, network, node, recovery, setup
 from xian_cli.commands.node_context import _resolve_stack_dir_from_profile
@@ -78,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         print("xian: interrupted", file=sys.stderr)
         return 130
     except (
+        DecimalOverflowError,
         OSError,
         RuntimeError,
         ValueError,

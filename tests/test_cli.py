@@ -1868,6 +1868,25 @@ class ClientCommandTests(unittest.TestCase):
         self.assertIn("node URL is required", error)
         self.assertNotIn("Traceback", error)
 
+    def test_console_rejects_inexact_or_oversized_decimals_before_loading_a_wallet(self) -> None:
+        send = ["send", "currency", "approve", "--kwargs-json"]
+        cases = (
+            (["transfer", "bob", "1e61"], "decimal exceeds the supported range"),
+            ([*send, '{"amount":1e9999999999999999999}'], "decimal exceeds the supported range"),
+            ([*send, '{"amount":1e-31}'], "decimal is not exactly representable at scale 30"),
+        )
+        for command, message in cases:
+            stderr = io.StringIO()
+            with (
+                self.subTest(command=command),
+                patch.object(sys, "argv", ["xian", "client", "tx", *command]),
+                patch("xian_cli.client.handlers._build_wallet") as wallet,
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(main(), 1)
+                self.assertIn(f"xian: error: {message}", stderr.getvalue())
+                wallet.assert_not_called()
+
     def test_console_main_preserves_transaction_identity_on_receipt_timeout(self) -> None:
         tx_hash = "A" * 64
         stderr = io.StringIO()

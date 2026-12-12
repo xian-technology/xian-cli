@@ -5,7 +5,6 @@ import asyncio
 import json
 import os
 import sys
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -83,13 +82,18 @@ def _make_client(
     )
 
 
+def _parse_fixed(token: str) -> ContractingDecimal:
+    # Validate the original spelling before ContractingDecimal can truncate it.
+    return ContractingDecimal(canonical_fixed(token))
+
+
 def _reject_nonfinite(token: str) -> None:
     raise ValueError(f"{token} is not a finite JSON number")
 
 
 def _parse_json_object(raw: str, *, flag_name: str) -> dict[str, Any]:
     try:
-        value = json.loads(raw, parse_float=Decimal, parse_constant=_reject_nonfinite)
+        value = json.loads(raw, parse_float=_parse_fixed, parse_constant=_reject_nonfinite)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{flag_name} must be valid JSON") from exc
     if not isinstance(value, dict):
@@ -279,8 +283,8 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
 
 
 def handle_tx_transfer(args: argparse.Namespace) -> int:
+    amount = _parse_fixed(args.amount)
     wallet = _build_wallet(args)
-    amount = ContractingDecimal(canonical_fixed(args.amount))
     with _make_client(args, wallet=wallet) as client:
         result = client.send_tx(
             contract=args.token,
