@@ -1944,6 +1944,18 @@ class ClientOutputTests(unittest.TestCase):
 
         self.assertEqual(stdout.getvalue(), '{\n  "ok": true\n}\n')
 
+    def test_emit_json_returns_the_same_receipt_it_writes(self) -> None:
+        receipt = TransactionReceipt.from_lookup(
+            {"success": True, "message": Decimal("1.25"), "execution": {"payload": b"hello"}}
+        )
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            emitted = cli_output.emit_json(receipt)
+
+        self.assertEqual(emitted, json.loads(stdout.getvalue()))
+        self.assertEqual(emitted["message"], "1.25")
+        self.assertEqual(emitted["execution"], {"payload": "hello"})
+
     def test_to_jsonable_handles_lists_and_tuples(self) -> None:
         payload = cli_output.to_jsonable({"items": [1, ("a", b"\xff")]})
         self.assertEqual(payload, {"items": [1, ["a", "ff"]]})

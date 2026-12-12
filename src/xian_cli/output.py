@@ -12,12 +12,13 @@ from xian_runtime_types.time import Datetime
 
 def to_jsonable(value: Any) -> Any:
     if dataclasses.is_dataclass(value):
-        return to_jsonable(dataclasses.asdict(value))
+        return {
+            field.name: to_jsonable(getattr(value, field.name))
+            for field in dataclasses.fields(value)
+        }
     if isinstance(value, dict):
         return {str(key): to_jsonable(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [to_jsonable(item) for item in value]
-    if isinstance(value, tuple):
+    if isinstance(value, (list, tuple)):
         return [to_jsonable(item) for item in value]
     if isinstance(value, (ContractingDecimal, decimal.Decimal)):
         return canonical_fixed(value)
@@ -33,6 +34,9 @@ def to_jsonable(value: Any) -> Any:
     return value
 
 
-def emit_json(payload: Any) -> None:
-    json.dump(to_jsonable(payload), sys.stdout, indent=2)
+def emit_json(payload: Any) -> Any:
+    """Write JSON and return the converted value for command outcome checks."""
+    converted = to_jsonable(payload)
+    json.dump(converted, sys.stdout, indent=2)
     sys.stdout.write("\n")
+    return converted

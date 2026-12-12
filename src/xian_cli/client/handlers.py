@@ -14,7 +14,7 @@ from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 
-from xian_cli.output import emit_json, to_jsonable
+from xian_cli.output import emit_json
 from xian_cli.secret_files import load_secret_from_args, secure_write_text
 
 
@@ -235,8 +235,7 @@ def handle_simulate(args: argparse.Namespace) -> int:
 
 def _emit_submission(result: Any) -> int:
     """Print the submission and report refusal, failed execution, or an incomplete commit."""
-    emit_json(result)
-    outcome = to_jsonable(result)
+    outcome = emit_json(result)
     receipt = outcome.get("receipt")
     if outcome.get("finalized") is True and receipt is not None:
         return 0 if receipt.get("success") is True else 1
