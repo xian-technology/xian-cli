@@ -62,6 +62,15 @@ def _check_legacy_workflow(args: argparse.Namespace) -> None:
     require_legacy_stack(base_dir, resolved)
 
 
+def _error_message(exc: Exception) -> str:
+    message = str(exc)
+    if isinstance(exc, XianException):
+        tx_hash = exc.details.get("tx_hash")
+        if isinstance(tx_hash, str) and tx_hash and tx_hash not in message:
+            return f"{message} (transaction {tx_hash})"
+    return message
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
@@ -88,12 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     ) as exc:
         if _should_raise_cli_errors(argv):
             raise
-        message = str(exc)
-        if isinstance(exc, XianException):
-            tx_hash = exc.details.get("tx_hash")
-            if isinstance(tx_hash, str) and tx_hash and tx_hash not in message:
-                message = f"{message} (transaction {tx_hash})"
-        print(f"xian: error: {message}", file=sys.stderr)
+        print(f"xian: error: {_error_message(exc)}", file=sys.stderr)
         return 1
 
 

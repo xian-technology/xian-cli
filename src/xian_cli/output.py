@@ -10,6 +10,13 @@ from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 from xian_runtime_types.time import Datetime
 
 
+def _utf8_or_hex(value: bytes) -> str:
+    try:
+        return value.decode("utf-8")
+    except UnicodeDecodeError:
+        return value.hex()
+
+
 def to_jsonable(value: Any) -> Any:
     if dataclasses.is_dataclass(value):
         return {
@@ -27,10 +34,7 @@ def to_jsonable(value: Any) -> Any:
     if isinstance(value, Datetime):
         return str(value)
     if isinstance(value, bytes):
-        try:
-            return value.decode("utf-8")
-        except UnicodeDecodeError:
-            return value.hex()
+        return _utf8_or_hex(value)
     return value
 
 
