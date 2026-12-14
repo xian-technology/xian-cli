@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shlex
 import shutil
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import urlopen
 
 from xian.formatting import vk_is_formatted
 from xian.node_defaults import DEFAULT_BLOCK_POLICY_INTERVAL, DEFAULT_BLOCK_POLICY_MODE
@@ -1201,6 +1204,59 @@ def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool)
     return str(candidate)
 
 
+def _native_source_bytes(source: str, manifest_path: Path, base_dir: Path) -> bytes:
+    if urlparse(source).scheme in {"http", "https"}:
+        with urlopen(source, timeout=10) as response:
+            return response.read()
+    path = _resolve_path(source, base_dir=manifest_path.parent, fallback_dir=base_dir)
+    if path is None:
+        raise FileNotFoundError(f"genesis source not found: {source}")
+    return path.read_bytes()
+
+
+def _operator_genesis(
+    network: dict, manifest_path: Path, base_dir: Path, configs_dir: Path | None
+) -> tuple[bytes | dict, str, str]:
+    # Native preparation installs the approved file verbatim. Re-encoding a
+    # source file here would change the pin even for harmless whitespace.
+    if (
+        is_malachite_release(network["node_release_manifest"])
+        and network["genesis"]["kind"] == "source"
+    ):
+        source = network["genesis"]["source"]
+        raw = _native_source_bytes(source, manifest_path, base_dir)
+        document = json.loads(raw.decode("utf-8"))
+        if not isinstance(document, dict) or document.get("chain_id") != network["chain_id"]:
+            raise ValueError("genesis chain_id does not match manifest chain_id")
+        return raw, source, hashlib.sha256(raw).hexdigest()
+
+    genesis, source = _resolve_effective_genesis_payload(
+        profile={},
+        network=network,
+        base_dir=base_dir,
+        manifest_path=manifest_path,
+        configs_dir=configs_dir,
+    )
+    return genesis, source, get_node_setup_module().genesis_sha256(genesis)
+
+
+def _write_operator_genesis(
+    path: Path, genesis: bytes | dict, network: dict, *, force: bool
+) -> None:
+    if isinstance(genesis, bytes):
+        with path.open("wb" if force else "xb") as target:
+            target.write(genesis)
+    elif is_malachite_release(network["node_release_manifest"]):
+        get_node_setup_module().write_json(path, genesis, overwrite=force)
+    else:
+        write_json(
+            path,
+            genesis,
+            force=force,
+            preserve_runtime_types=network["genesis"]["kind"] == "bundle",
+        )
+
+
 def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
     base_dir = args.base_dir.resolve()
     manifest_path = resolve_network_manifest_path(
@@ -1215,16 +1271,10 @@ def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
         raise ValueError("For Malachite, pass --peer and --relay-peer to node malachite prepare")
     output_dir = _operator_bundle_output_dir(args, base_dir=base_dir, network_name=network["name"])
 
-    genesis, genesis_ref = _resolve_effective_genesis_payload(
-        profile={},
-        network=network,
-        base_dir=base_dir,
-        manifest_path=manifest_path,
-        configs_dir=args.configs_dir,
+    genesis, genesis_ref, genesis_sha256 = _operator_genesis(
+        network, manifest_path, base_dir, args.configs_dir
     )
-    node_setup = get_node_setup_module()
-    genesis_sha256 = node_setup.genesis_sha256(genesis)
-    node_setup.verify_genesis_sha256(genesis_sha256, network["genesis_sha256"])
+    get_node_setup_module().verify_genesis_sha256(genesis_sha256, network["genesis_sha256"])
     bundled_manifest = _bundled_operator_manifest(
         network, bootstrap_seed=args.bootstrap_seed, genesis_sha256=genesis_sha256
     )
@@ -1234,15 +1284,7 @@ def _handle_network_package_operator_bundle(args: argparse.Namespace) -> int:
     network_dir = bundled_manifest_path.parent
     genesis_path = network_dir / "genesis.json"
     write_json(bundled_manifest_path, bundled_manifest, force=args.force)
-    if is_malachite:
-        node_setup.write_json(genesis_path, genesis, overwrite=args.force)
-    else:
-        write_json(
-            genesis_path,
-            genesis,
-            force=args.force,
-            preserve_runtime_types=network["genesis"]["kind"] == "bundle",
-        )
+    _write_operator_genesis(genesis_path, genesis, network, force=args.force)
     privacy_catalog = _copy_operator_privacy_catalog(
         bundled_manifest, manifest_path=manifest_path, output_dir=network_dir, force=args.force
     )

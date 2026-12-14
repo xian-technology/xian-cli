@@ -14,6 +14,12 @@ Primary Malachite commands:
 - `xian network package-operator-bundle`
 - `xian node malachite prepare`
 
+`network package-operator-bundle` materializes a contract bundle or copies
+an existing Malachite genesis file byte for byte. Relative source paths
+resolve beside the manifest first, then under the workspace base directory.
+The source must identify the manifest chain. The pin covers the exact bytes
+that the native node receives, including whitespace and line endings.
+
 `node malachite prepare` verifies the exact genesis file against a trusted
 SHA-256 before creating a private home for the native release. Preparation emits
 public deployment metadata and keeps private key files in the home. Use

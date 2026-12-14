@@ -97,9 +97,10 @@ Transfer the prepared home privately and deploy the signed Malachite image
 with the [native deployment playbook](../xian-deploy/playbooks/malachite.yml).
 
 Use `xian network package-operator-bundle` to export the release recipe and
-exact genesis bytes for a Malachite manifest. The bundled manifest records the
-SHA-256 of that file so operators can compare it against the coordinator's
-trusted pin before preparing a home.
+exact genesis bytes for a Malachite manifest. A source genesis must match
+the manifest chain ID and any pinned SHA-256, including its original file
+formatting. The bundled manifest records the SHA-256 so operators can
+compare it against the coordinator's trusted pin before preparing a home.
 
 ## Historical CometBFT Workflows
 
