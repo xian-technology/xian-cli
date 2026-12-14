@@ -67,6 +67,11 @@ uv run --project xian-cli xian network localnet status --home ./malachite-dev
 uv run --project xian-cli xian network localnet stop --home ./malachite-dev
 ```
 
+Add `--intentkit` to `network localnet start` to run IntentKit v4 in Docker
+alongside the native validators. Status reports the local UI and API URLs.
+Stop retains the Docker volumes and the encryption key in
+`<home>/intentkit/stack.env`. See the [IntentKit guide](../xian-docs-web/tools/xian-intentkit.md).
+
 The localnet starts four validators by default and binds RPC to loopback.
 Set `--genesis-profile strict` at init to create a paid, hybrid-account
 network with ML-DSA-65 validators. The `matrict` profile also enables the

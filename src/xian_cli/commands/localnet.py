@@ -18,6 +18,9 @@ BACKEND_OPTIONS = (
     "node_bin",
     "app_bin",
     "timeout_seconds",
+    "intentkit",
+    "intentkit_port",
+    "intentkit_api_port",
     "node",
     "lines",
 )
@@ -61,6 +64,18 @@ def register_localnet_commands(network_subparsers) -> None:
     init.add_argument("--configs-dir", type=Path, help="path to the xian-configs checkout")
 
     start = actions.add_parser("start", parents=[sources], help="start and wait for validators")
+    start.add_argument(
+        "--intentkit",
+        action="store_true",
+        default=None,
+        help="start IntentKit v4 in Docker with this localnet",
+    )
+    start.add_argument(
+        "--intentkit-port", type=int, help="local IntentKit frontend port (default: 38000)"
+    )
+    start.add_argument(
+        "--intentkit-api-port", type=int, help="local IntentKit API port (default: 38080)"
+    )
     start.add_argument("--node-bin", type=Path, help="path to the Malachite node executable")
     start.add_argument("--app-bin", type=Path, help="path to the Xian ABCI executable")
     start.add_argument("--timeout-seconds", type=float, help="startup timeout in seconds")

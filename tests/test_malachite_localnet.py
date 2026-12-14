@@ -138,3 +138,26 @@ def test_localnet_rejects_invalid_backend_report(stack_script, response):
 
     with pytest.raises(ValueError, match="invalid JSON"):
         main(["network", "localnet", "status"])
+
+
+def test_localnet_start_opts_into_intentkit(stack_script, capsys):
+    assert (
+        main(
+            [
+                "network",
+                "localnet",
+                "start",
+                "--intentkit",
+                "--intentkit-port",
+                "48000",
+                "--intentkit-api-port",
+                "48080",
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["request"]["options"] == {
+        "intentkit": True,
+        "intentkit_port": 48000,
+        "intentkit_api_port": 48080,
+    }
