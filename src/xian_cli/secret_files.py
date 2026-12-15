@@ -16,8 +16,9 @@ def _safe_flag_list(*flags: str) -> str:
     return f"{', '.join(flags[:-1])}, or {flags[-1]}"
 
 
-def _mode_is_too_open(mode: int) -> bool:
-    return os.name != "nt" and bool(stat.S_IMODE(mode) & 0o077)
+def assert_private_mode(path: Path, mode: int) -> None:
+    if os.name != "nt" and stat.S_IMODE(mode) & 0o077:
+        raise PermissionError(f"{path} permissions are too open; run chmod 600 {path}")
 
 
 def assert_secret_file_permissions(path: Path) -> None:
@@ -29,8 +30,7 @@ def assert_secret_file_permissions(path: Path) -> None:
         raise PermissionError(f"{path} must not be a symlink")
     if not stat.S_ISREG(file_stat.st_mode):
         raise PermissionError(f"{path} must be a regular file")
-    if _mode_is_too_open(file_stat.st_mode):
-        raise PermissionError(f"{path} permissions are too open; run chmod 600 {path}")
+    assert_private_mode(path, file_stat.st_mode)
 
 
 def ensure_secret_dir(path: Path) -> None:

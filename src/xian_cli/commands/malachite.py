@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 from xian_cli.output import emit_json
+from xian_cli.secret_files import assert_private_mode, assert_secret_file_permissions
 
 # The native seed reader accepts the hex key and surrounding whitespace up to this limit.
 MAX_SEED_FILE_BYTES = 128
@@ -38,9 +39,15 @@ def _private_ipv4(value: str) -> ipaddress.IPv4Address:
 def _copy_key(source: Path, destination: Path) -> None:
     # The containing home is new, private and reserved before any key is read.
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    else:
+        assert_secret_file_permissions(source)
     with os.fdopen(os.open(source, flags), "rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+        mode = os.fstat(handle.fileno()).st_mode
+        if not stat.S_ISREG(mode):
             raise ValueError(f"Malachite seed must be a regular file: {source}")
+        assert_private_mode(source, mode)
         seed = handle.read(MAX_SEED_FILE_BYTES + 1)
     if len(seed) > MAX_SEED_FILE_BYTES:
         raise ValueError(f"Malachite seed file exceeds {MAX_SEED_FILE_BYTES} bytes: {source}")

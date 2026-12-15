@@ -92,7 +92,9 @@ xian node malachite prepare \
   --peer "$CONSENSUS_PEER" --relay-peer "$TRANSACTION_PEER"
 ```
 
-An optional `--validator-key` enables validator signing with a separate key.
+Pass private regular files (mode 0600) directly to `--network-key` and
+`--validator-key`. Preparation rejects symlinked seeds and group or other
+access. An optional `--validator-key` enables signing with a separate key.
 Transfer the prepared home privately and deploy the signed Malachite image
 with the [native deployment playbook](../xian-deploy/playbooks/malachite.yml).
 

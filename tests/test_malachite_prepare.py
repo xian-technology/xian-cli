@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import json
 import os
@@ -40,6 +41,7 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
     seed = b"ab" * 32
     contents = seed + b"\n" * 64
     key.write_bytes(contents)
+    key.chmod(0o600)
 
     def native(_binary, *args):
         if args[:2] == ("keygen", "--output"):
@@ -70,6 +72,7 @@ def test_prepare_preserves_existing_home_and_cleans_failed_new_homes(tmp_path, m
     home = tmp_path / "node"
     key = tmp_path / "network.key"
     key.write_bytes(b"private network seed")
+    key.chmod(0o600)
 
     def native(*_args):
         raise ValueError("invalid native configuration")
@@ -100,6 +103,7 @@ def test_prepare_refuses_oversized_key_before_native_validation(tmp_path, monkey
     arguments = _arguments(tmp_path)
     key = tmp_path / "network.key"
     key.write_bytes(b"a" * 129)
+    key.chmod(0o600)
 
     def native(*_args):
         pytest.fail("oversized key should be rejected before starting the native executable")
@@ -135,3 +139,46 @@ def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
     assert config["remote_signer"] == {"socket": "signer.sock", "public_key": public_key}
     assert "validator_key" not in config
     assert not (home / "validator.key").exists()
+
+
+@pytest.mark.parametrize("kind", ["network", "validator"])
+@pytest.mark.parametrize("unsafe", ["public", "symlink"])
+def test_prepare_refuses_unsafe_seed_inputs(tmp_path, monkeypatch, kind, unsafe):
+    arguments = _arguments(tmp_path)
+    source = tmp_path / "source.key"
+    source.write_bytes(b"ab" * 32)
+    source.chmod(0o644 if unsafe == "public" else 0o600)
+    if unsafe == "symlink":
+        link = tmp_path / "linked.key"
+        link.symlink_to(source)
+        source = link
+    if kind == "validator":
+        network = tmp_path / "network.key"
+        network.write_bytes(b"cd" * 32)
+        network.chmod(0o600)
+        arguments += ["--network-key", str(network)]
+
+    def native(*_args):
+        pytest.fail("unsafe source was copied into a private key before checking its permissions")
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    with pytest.raises(OSError) as exc:
+        main(arguments + [f"--{kind}-key", str(source)])
+    if unsafe == "public":
+        assert "permissions are too open" in str(exc.value)
+    else:
+        assert exc.value.errno == errno.ELOOP
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_link_when_platform_has_no_nofollow(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+    source = tmp_path / "source.key"
+    source.write_bytes(b"ab" * 32)
+    source.chmod(0o600)
+    link = tmp_path / "linked.key"
+    link.symlink_to(source)
+    monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
+    with pytest.raises(PermissionError, match="symlink"):
+        main(arguments + ["--network-key", str(link)])
+    assert not (tmp_path / "node").exists()
