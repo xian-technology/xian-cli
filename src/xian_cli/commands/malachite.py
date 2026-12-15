@@ -5,6 +5,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -56,6 +57,17 @@ def _copy_key(source: Path, destination: Path) -> None:
         handle.write(seed)
 
 
+def _identity(binary: str, config: Path) -> dict:
+    public = json.loads(_native_node(binary, "--config", config, "check-config"))
+    if (
+        not isinstance(public, dict)
+        or not re.fullmatch("[0-9a-f]{64}", str(public.get("peer_tls_pin")))
+        or not {"chain_id", "peer_id", "validator_address"} <= public.keys()
+    ):
+        raise ValueError("the native node did not report its deployment identity")
+    return public
+
+
 def _prepare(args: argparse.Namespace) -> int:
     genesis = args.genesis.read_bytes()
     digest = hashlib.sha256(genesis).hexdigest()
@@ -68,6 +80,10 @@ def _prepare(args: argparse.Namespace) -> int:
         genesis_path.parent.mkdir(parents=True)
         genesis_path.write_bytes(genesis)
 
+        _copy_key(args.peer_tls_key, home / "peer-tls.key")
+        peers = json.loads(args.peer_roster.read_text(encoding="utf-8"))
+        if not isinstance(peers, list):
+            raise ValueError("the peer roster must be a JSON array")
         network_key = home / "network.key"
         if args.network_key is None:
             _native_node(args.node_bin, "keygen", "--output", network_key)
@@ -77,6 +93,7 @@ def _prepare(args: argparse.Namespace) -> int:
             "genesis_path": "app/config/genesis.json",
             "data_dir": "consensus",
             "network_key": "network.key",
+            "peer_tls": {"key": "peer-tls.key", "peers": peers},
             "abci_addr": "/run/xian/malachite.sock",
             "rpc_addr": "127.0.0.1:26657",
             "p2p_addr": f"/ip4/{args.private_ip}/tcp/26656",
@@ -98,16 +115,19 @@ def _prepare(args: argparse.Namespace) -> int:
 
         config_path = home / "node.json"
         config_path.write_text(json.dumps(candidate, indent=2) + "\n", encoding="utf-8")
-        public = json.loads(_native_node(args.node_bin, "--config", config_path, "check-config"))
-        if (
-            not isinstance(public, dict)
-            or not {"chain_id", "peer_id", "validator_address"} <= public.keys()
-        ):
-            raise ValueError("the native node did not report its deployment identity")
+        public = _identity(args.node_bin, config_path)
+        config_digest = hashlib.sha256(config_path.read_bytes()).hexdigest()
     except BaseException:
         shutil.rmtree(home)
         raise
-    emit_json({**public, "home": str(home), "genesis_sha256": digest})
+    emit_json(
+        {
+            **public,
+            "home": str(home),
+            "genesis_sha256": digest,
+            "config_sha256": config_digest,
+        }
+    )
     return 0
 
 
@@ -126,6 +146,15 @@ def register_malachite_commands(node_subparsers) -> None:
     prepare.add_argument("--peer", action="append", default=[], help="consensus peer multiaddress")
     prepare.add_argument(
         "--relay-peer", action="append", default=[], help="private transaction peer IP:port"
+    )
+    prepare.add_argument(
+        "--peer-tls-key", required=True, type=Path, help="dedicated ML-DSA-65 peer seed"
+    )
+    prepare.add_argument(
+        "--peer-roster",
+        required=True,
+        type=Path,
+        help="trusted JSON array of remote peer IDs, TLS pins and relay endpoints",
     )
     prepare.add_argument("--network-key", type=Path, help="previously generated networking key")
     signer = prepare.add_mutually_exclusive_group()

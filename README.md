@@ -82,17 +82,25 @@ for prerequisites, ports and logs.
 For a fresh multi-host Malachite network, use the same reviewed genesis on
 every host. Use `xian-malachite keygen --output <path>` on each host to
 generate a networking key and collect its public peer ID before setting up
-the peer lists.
+the peer lists. Generate a separate key on each host with
+`xian-malachite peer-keygen --output ./peer-tls.key`. Independently verify
+each public peer ID and `peer_tls_pin`. Prepare a JSON array containing only
+trusted remote peers in `peer-roster.json`. Each object has `peer_id`,
+`pin` (the 64-digit hexadecimal TLS pin) and optionally `relay` (IP and port).
+Use `[]` for an isolated node. A consensus address ends in `/p2p/<peer_id>`
+and each relay destination must match its binding. Record the emitted
+`config_sha256` and `peer_tls_pin` in the private deployment inventory.
 
 ```bash
 xian node malachite prepare \
   --home ./prepared-node --moniker replica-1 \
   --genesis ./genesis.json --genesis-sha256 "$GENESIS_SHA256" \
   --private-ip "$PRIVATE_IP" --network-key ./network.key \
+  --peer-tls-key ./peer-tls.key --peer-roster ./peer-roster.json \
   --peer "$CONSENSUS_PEER" --relay-peer "$TRANSACTION_PEER"
 ```
 
-Pass private regular files (mode 0600) directly to `--network-key` and
+Pass private regular files (mode 0600) directly to `--network-key`, `--peer-tls-key` and
 `--validator-key`. Preparation rejects symlinked seeds and group or other
 access. An optional `--validator-key` enables signing with a separate key.
 Transfer the prepared home privately and deploy the signed Malachite image

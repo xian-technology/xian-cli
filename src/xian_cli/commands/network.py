@@ -1126,11 +1126,16 @@ Before preparing a home, confirm the genesis SHA-256 through a separate
 trusted channel. The bundle records `{network["genesis_sha256"]}` for
 `{network_dir}/genesis.json`.
 
+Generate a separate peer key with `xian-malachite peer-keygen --output ./peer-tls.key`.
+Prepare `peer-roster.json` as a JSON array of remote peers with independently
+verified `peer_id`, `pin` and optional `relay` address.
+
 ```bash
 xian node malachite prepare \\
   --home ./prepared-node --moniker "$NODE_NAME" \\
   --genesis {genesis_argument} --genesis-sha256 "$GENESIS_SHA256" \\
   --private-ip "$PRIVATE_IP" --network-key ./network.key \\
+  --peer-tls-key ./peer-tls.key --peer-roster ./peer-roster.json \\
   --peer "$CONSENSUS_PEER" --relay-peer "$TRANSACTION_PEER"
 ```
 

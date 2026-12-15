@@ -13,10 +13,21 @@ from xian_cli.commands import malachite
 def _arguments(tmp_path):
     genesis = tmp_path / "genesis.json"
     genesis.write_bytes(b'{"chain_id":"rehearsal"}\n')
+    tls = tmp_path / "peer-tls.key"
+    tls.write_text("de" * 32)
+    tls.chmod(0o600)
+    roster = tmp_path / "peers.json"
+    roster.write_text(
+        json.dumps([{"peer_id": "peer", "pin": "df" * 32, "relay": "10.0.5.1:26658"}])
+    )
     return [
         "node",
         "malachite",
         "prepare",
+        "--peer-tls-key",
+        str(tls),
+        "--peer-roster",
+        str(roster),
         "--home",
         str(tmp_path / "node"),
         "--genesis",
@@ -49,12 +60,25 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
             args[2].touch(mode=0o600)
             return ""
         assert args == ("--config", home / "node.json", "check-config")
-        return '{"chain_id":"rehearsal","peer_id":"peer","validator_address":"validator"}'
+        return json.dumps(
+            {
+                "chain_id": "rehearsal",
+                "peer_id": "peer",
+                "validator_address": "validator",
+                "peer_tls_pin": "ba" * 32,
+            }
+        )
 
     monkeypatch.setattr(malachite, "_native_node", native)
     assert main(arguments + ["--validator-key", str(key), "--metrics"]) == 0
     config = json.loads((home / "node.json").read_text())
     assert config["genesis_path"] == "app/config/genesis.json"
+    assert config["peer_tls"] == {
+        "key": "peer-tls.key",
+        "peers": json.loads((tmp_path / "peers.json").read_text()),
+    }
+    assert (home / "peer-tls.key").read_text() == "de" * 32
+    assert stat.S_IMODE((home / "peer-tls.key").stat().st_mode) == 0o600
     assert config["rpc_addr"] == "127.0.0.1:26657"
     assert config["p2p_addr"] == "/ip4/10.0.5.2/tcp/26656"
     assert config["mempool_peers"] == ["10.0.5.1:26658"]
@@ -63,6 +87,10 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
     assert (home / "validator.key").read_bytes() == contents
     assert stat.S_IMODE((home / "validator.key").stat().st_mode) == 0o600
     output = capsys.readouterr().out
+    assert (
+        json.loads(output)["config_sha256"]
+        == hashlib.sha256((home / "node.json").read_bytes()).hexdigest()
+    )
     assert json.loads(output)["peer_id"] == "peer"
     assert seed.decode() not in output
 
@@ -131,7 +159,14 @@ def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
             args[2].touch(mode=0o600)
             return ""
         assert args == ("--config", home / "node.json", "check-config")
-        return '{"chain_id":"rehearsal","peer_id":"peer","validator_address":"validator"}'
+        return json.dumps(
+            {
+                "chain_id": "rehearsal",
+                "peer_id": "peer",
+                "validator_address": "validator",
+                "peer_tls_pin": "ba" * 32,
+            }
+        )
 
     monkeypatch.setattr(malachite, "_native_node", native)
     assert main(arguments + ["--remote-signer-public-key", public_key]) == 0
@@ -141,7 +176,7 @@ def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
     assert not (home / "validator.key").exists()
 
 
-@pytest.mark.parametrize("kind", ["network", "validator"])
+@pytest.mark.parametrize("kind", ["network", "validator", "peer-tls"])
 @pytest.mark.parametrize("unsafe", ["public", "symlink"])
 def test_prepare_refuses_unsafe_seed_inputs(tmp_path, monkeypatch, kind, unsafe):
     arguments = _arguments(tmp_path)
@@ -181,4 +216,16 @@ def test_prepare_refuses_link_when_platform_has_no_nofollow(tmp_path, monkeypatc
     monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
     with pytest.raises(PermissionError, match="symlink"):
         main(arguments + ["--network-key", str(link)])
+    assert not (tmp_path / "node").exists()
+
+
+def test_prepare_refuses_legacy_binary_without_peer_pin(tmp_path, monkeypatch):
+    arguments = _arguments(tmp_path)
+
+    def legacy(*args):
+        return json.dumps({"chain_id": "rehearsal", "peer_id": "peer", "validator_address": None})
+
+    monkeypatch.setattr(malachite, "_native_node", legacy)
+    with pytest.raises(ValueError, match="deployment identity"):
+        main(arguments)
     assert not (tmp_path / "node").exists()
