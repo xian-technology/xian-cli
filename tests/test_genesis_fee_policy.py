@@ -29,7 +29,7 @@ FREE_FLAGS = (
     "400000",
 )
 # Every chain fee mode carries hard chi caps; these are the genesis defaults.
-DEFAULT_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 1500000}
+DEFAULT_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 3000000}
 FEE_KEYS = {"tx_fee_mode", "max_tx_chi", "max_block_chi"}
 
 

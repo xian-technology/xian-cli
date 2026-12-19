@@ -12,7 +12,7 @@ from xian_cli.cli import main
 pytestmark = pytest.mark.usefixtures("historical_stack_release")
 
 # The chain fee policy a network gets when none is chosen (chi caps included).
-DEFAULT_FEE_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 1500000}
+DEFAULT_FEE_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 3000000}
 
 
 def create(tmp_path: Path, *extra: str) -> dict:
