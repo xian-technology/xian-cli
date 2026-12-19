@@ -162,7 +162,8 @@ non-loopback host needs the stack's public-metrics opt-in.
 The transaction fee policy is chain state chosen at genesis, not node
 configuration. Every fee mode carries hard chi caps: `--max-tx-chi` (default
 200,000) bounds `chi_supplied` per transaction and `--max-block-chi` (default
-500,000) bounds the block's total. For a metered 0-fee local network, pass
+1,500,000) bounds the block's total. On a running chain, validators can
+change the caps through a governed `__fee_policy` state patch. For a metered 0-fee local network, pass
 `--tx-fee-mode free_metered` to `network create` or `setup node --mode local`;
 the cap flags work the same in both modes. A bundle network records
 the policy as `fee_policy` in its manifest and every `node init` builds it into

@@ -29,7 +29,7 @@ FREE_FLAGS = (
     "400000",
 )
 # Every chain fee mode carries hard chi caps; these are the genesis defaults.
-DEFAULT_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 500000}
+DEFAULT_POLICY = {"tx_fee_mode": "paid_metered", "max_tx_chi": 200000, "max_block_chi": 1500000}
 FEE_KEYS = {"tx_fee_mode", "max_tx_chi", "max_block_chi"}
 
 
@@ -128,7 +128,10 @@ def test_paid_networks_carry_the_chosen_chi_caps(tmp_path):
 @pytest.mark.parametrize(
     ("flags", "message"),
     (
-        (("--max-tx-chi", "600000"), "max_block_chi must be greater than or equal to max_tx_chi"),
+        (
+            ("--max-tx-chi", "600000", "--max-block-chi", "500000"),
+            "max_block_chi must be greater than or equal to max_tx_chi",
+        ),
         (("--max-block-chi", "10000001"), "max_block_chi must not exceed 10000000 chi"),
         (("--max-tx-chi", "0"), "max_tx_chi must be an integer greater than zero"),
     ),
