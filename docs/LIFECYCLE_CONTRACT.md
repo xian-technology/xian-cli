@@ -53,3 +53,84 @@ Record the public identity, peer TLS pin, genesis digest and configuration
 digest in the deployment inventory. Deploy through `xian-deploy`. Follow
 the [certified recovery guide](../../xian-docs-web/node/recovery-plans.md)
 for replacement hosts and signing state.
+
+## Certified snapshots
+
+Use [snapshot operations](SNAPSHOTS.md) to export from a stopped replica
+with an independent successor witness. Publication runs a disposable restore
+before rotating the catalog. For recovery, provide the checkpoint and archive
+commitments from an independently trusted channel. Only a fresh non-signing
+replica may receive the state. Keep signing keys and journals separate.
+
+## Node status and maintenance
+
+### Live diagnostics
+
+`xian node status`, `health` and `peers` use the RPC endpoint specified by
+`--node-url`, defaulting to `http://127.0.0.1:26657`. They never merge local
+store observations into remote results. Use the private RPC of a single
+node. The probes run sequentially and can observe different heights.
+
+`status` emits JSON including `healthy`, `issues`, the chain and signer
+observations, peer count, readiness and BDS status. It returns zero after
+reporting, even during an outage. Use `health` for the same report with a
+nonzero exit on failure. Both accept `--expect-chain-id` and `--require-bds`.
+Use `peers` to see the individual connections from `net_info`.
+
+Health requires a valid native identity, synchronized positive height, a
+successful `ready` response at or beyond that height and a valid peer
+report. An isolated single-validator network may have zero peers. An active
+validator must have a live signing session. A gap of more than ten
+committed heights since its last local precommit or the start of its current
+participation window also fails health. This is a local observation. It
+does not determine whether peers received votes or justify penalties.
+
+Without `--require-bds`, BDS is informational. An unavailable or disabled
+index reports `available: false`. When required, the worker and database
+must be healthy, the index verified, the alerts clear and the indexed height
+equal to the indexer's observed chain tip with zero lag and no regression
+from the status probe. The report includes `height_lag` even during catch-up.
+
+### Storage measurements
+
+`xian node storage --home PATH` measures logical file bytes for the consensus
+`data_dir` from `node.json`, application LMDB at `app/xian/lmdb`, and the BDS
+spool at `app/xian/bds-spool`. Supply `--spool-dir PATH` for a custom spool
+or `--postgres-dir PATH` for a local PostgreSQL data directory. Missing
+stores return null bytes. The scan skips symlinks inside stores, rejects
+overlapping roots and reports each backing device once.
+
+Save the JSON and pass it to the next run using `--previous FILE` with the
+same paths. `growth_bytes_per_second` uses each store's logical sizes.
+`seconds_to_full` extrapolates the loss of free bytes across the entire
+device, including unrelated disk use. It is null without a comparable older
+measurement or when free space is stable or increasing. Compaction, sparse
+files and other workloads can affect these estimates.
+
+### Retention and manual pruning
+
+`xian node malachite prepare` defaults to archive retention. For automatic
+pruning add `--retention-profile replica --keep-blocks N --archive-confirmed`
+on an unsigned replica, or select `validator` for a local or remote signer.
+N must be at least two. Confirm an independent archive serves historical
+blocks and receipts before opting in. The node respects evidence policy
+and the BDS checkpoint and may retain more blocks than requested.
+
+`xian node inspect --home PATH` checks the stopped consensus store against
+the configured genesis and reports its committed checkpoint, pending work
+and retained history. Manual pruning is restricted to stopped, non-signing
+replicas. Use `--node-bin PATH` on either command to select the native
+executable. Confirm the application home and socket correspond to the same
+replica, and keep the socket private.
+
+1. Stop the node and inspect its store.
+2. In a separate terminal, start `xian-abci --malachite-home "$HOME_DIR/app" --socket "$SOCKET"`
+   with the `abci_addr` from `node.json` (resolve relative paths under the
+   node home). For a prepared home this defaults to `/run/xian/malachite.sock`.
+3. Run `xian node prune --home "$HOME_DIR" --retain-from "$HEIGHT" --dry-run`.
+   Inspect the proposed cutoff and verify archival coverage independently.
+4. The application exits when the consensus connection closes. Start a
+   fresh application as in step 2 before **each** preview or apply command.
+5. Apply with `xian node prune --home "$HOME_DIR" --retain-from "$HEIGHT" --archive-confirmed`.
+   Inspect the stopped store again before restarting. Manual pruning can
+   compact the database. Allow enough time for it to finish.

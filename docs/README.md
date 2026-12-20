@@ -8,3 +8,4 @@ Start with:
 - `BACKLOG.md`
 - `DISTRIBUTION.md`
 - `LIFECYCLE_CONTRACT.md`
+- [Certified snapshot operations](SNAPSHOTS.md)

@@ -112,6 +112,26 @@ the manifest chain ID and any pinned SHA-256, including its original file
 formatting. The bundled manifest records the SHA-256 so operators can
 compare it against the coordinator's trusted pin before preparing a home.
 
+### Node operations
+
+Read [node status and maintenance](docs/LIFECYCLE_CONTRACT.md#node-status-and-maintenance)
+for health criteria, local store growth and the pruning procedure. Separate
+[certified snapshot operations](docs/SNAPSHOTS.md) export, verify, publish
+and restore a checkpoint.
+
+```bash
+xian node status --node-url http://127.0.0.1:26657
+xian node health --expect-chain-id "$CHAIN_ID"
+xian node peers
+xian node storage --home ./prepared-node > sample.json
+# After a representative period of activity
+xian node storage --home ./prepared-node --previous sample.json
+```
+
+Preparation retains all history by default. Only enable rolling retention
+with an independent archive. Check the release and the archive's coverage
+before changing the configuration or running manual pruning.
+
 ### Validator keys
 
 For a locally held consensus key, generate a private hex seed in a fresh
@@ -263,6 +283,10 @@ to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
 - `xian network localnet ...` — manage a native local development network
 - `xian network package-operator-bundle ...` — package a shareable operator handoff
 - `xian node malachite prepare ...` — prepare a native node home with exact genesis bytes
+- `xian node status`, `health`, `peers` — query a live RPC endpoint
+- `xian node storage`, `inspect`, `prune` — measure disk usage or manage a stopped store
+- `xian snapshot ...` — witness, export, verify, publish and restore certified snapshots
+- `xian recovery validate` — rehearse a restore on a disposable replica
 - `xian client ...` — wallet, query, call / simulate, and transaction automation
   including source-backed contract submission
 - `xian contract build-artifacts ...` — build Xian VM artifacts for inspection

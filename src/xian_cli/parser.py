@@ -8,6 +8,8 @@ from xian_cli.client.parser import register_client_commands
 from xian_cli.commands import catalog, doctor, network, validator
 from xian_cli.commands.localnet import register_localnet_commands
 from xian_cli.commands.malachite import register_malachite_commands
+from xian_cli.commands.operations import register_node_operations
+from xian_cli.commands.snapshots import register_snapshot_commands
 
 
 def _package_version() -> str:
@@ -34,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     register_client_commands(subparsers)
+    register_snapshot_commands(subparsers)
 
     keys_parser = subparsers.add_parser("keys", help="key management")
     keys_subparsers = keys_parser.add_subparsers(dest="keys_command", required=True)
@@ -172,9 +175,10 @@ def build_parser() -> argparse.ArgumentParser:
     operator_bundle_parser.add_argument("--force", action="store_true")
     operator_bundle_parser.set_defaults(handler=network.network_package_operator_bundle)
 
-    node_parser = subparsers.add_parser("node", help="prepare a native Malachite node")
+    node_parser = subparsers.add_parser("node", help="prepare and inspect native Malachite nodes")
     node_subparsers = node_parser.add_subparsers(dest="node_command", required=True)
     register_malachite_commands(node_subparsers)
+    register_node_operations(node_subparsers)
 
     doctor_parser = subparsers.add_parser(
         "doctor",

@@ -20,9 +20,7 @@ from xian_cli.cli import main
         ["network", "template"],
         ["node", "init"],
         ["node", "start"],
-        ["node", "status"],
         ["node", "stop"],
-        ["snapshot", "restore"],
         ["recovery", "apply"],
     ],
 )

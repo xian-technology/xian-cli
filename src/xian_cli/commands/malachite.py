@@ -18,9 +18,9 @@ from xian_cli.secret_files import assert_private_mode, assert_secret_file_permis
 MAX_SEED_FILE_BYTES = 128
 
 
-def _native_node(binary: str | Path, *args: str | Path) -> str:
+def _native_node(binary: str | Path, *args: str | Path, timeout: int | None = 30) -> str:
     result = subprocess.run(
-        [binary, *args], capture_output=True, text=True, timeout=30, check=False
+        [binary, *args], capture_output=True, text=True, timeout=timeout, check=False
     )
     if result.returncode:
         raise ValueError(f"{Path(binary).name} failed: {result.stderr.strip()}")
@@ -68,7 +68,25 @@ def _identity(binary: str, config: Path) -> dict:
     return public
 
 
+def _retention(args: argparse.Namespace) -> dict | None:
+    if args.retention_profile == "archive":
+        if args.keep_blocks is not None or args.archive_confirmed:
+            raise ValueError("archive retention keeps all history, omit pruning options")
+        return None
+    validator = args.validator_key is not None or args.remote_signer_public_key is not None
+    if validator != (args.retention_profile == "validator"):
+        raise ValueError("retention profile must match the configured signer role")
+    if not args.archive_confirmed or args.keep_blocks is None or args.keep_blocks < 2:
+        raise ValueError("pruning requires --archive-confirmed and --keep-blocks of at least 2")
+    return {
+        "profile": args.retention_profile,
+        "keep_blocks": args.keep_blocks,
+        "archive_confirmed": True,
+    }
+
+
 def _prepare(args: argparse.Namespace) -> int:
+    retention = _retention(args)
     genesis = args.genesis.read_bytes()
     digest = hashlib.sha256(genesis).hexdigest()
     if digest != args.genesis_sha256:
@@ -110,6 +128,8 @@ def _prepare(args: argparse.Namespace) -> int:
                 "socket": "signer.sock",
                 "public_key": args.remote_signer_public_key,
             }
+        if retention is not None:
+            candidate["retention"] = retention
         if args.metrics:
             candidate["metrics_addr"] = f"{args.private_ip}:26660"
 
@@ -134,7 +154,9 @@ def _prepare(args: argparse.Namespace) -> int:
 def register_malachite_commands(node_subparsers) -> None:
     malachite = node_subparsers.add_parser("malachite", help="prepare a native Malachite node")
     commands = malachite.add_subparsers(dest="malachite_command", required=True)
-    prepare = commands.add_parser("prepare", help="prepare a new node home for a fresh chain")
+    prepare = commands.add_parser(
+        "prepare", allow_abbrev=False, help="prepare a new node home for a fresh chain"
+    )
     prepare.add_argument("--home", required=True, type=Path)
     prepare.add_argument("--genesis", required=True, type=Path)
     prepare.add_argument(
@@ -166,4 +188,16 @@ def register_malachite_commands(node_subparsers) -> None:
         "--metrics", action="store_true", help="enable metrics on the private interface"
     )
     prepare.add_argument("--node-bin", default="xian-malachite", help="released native executable")
+    prepare.add_argument(
+        "--retention-profile",
+        choices=("archive", "replica", "validator"),
+        default="archive",
+        help="keep all history by default",
+    )
+    prepare.add_argument("--keep-blocks", type=int, help="minimum retained blocks for pruning")
+    prepare.add_argument(
+        "--archive-confirmed",
+        action="store_true",
+        help="confirm a separate archive retains all pruned history",
+    )
     prepare.set_defaults(handler=_prepare)

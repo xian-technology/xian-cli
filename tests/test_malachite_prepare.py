@@ -229,3 +229,30 @@ def test_prepare_refuses_legacy_binary_without_peer_pin(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="deployment identity"):
         main(arguments)
     assert not (tmp_path / "node").exists()
+
+
+def test_explicit_replica_retention_is_written_and_checked(tmp_path, monkeypatch):
+    args = _arguments(tmp_path)
+    home = tmp_path / "node"
+    monkeypatch.setattr(malachite, "_native_node", lambda *args: "")
+    monkeypatch.setattr(malachite, "_identity", lambda *args: {})
+    for flags in (
+        ["--keep-blocks", "500"],
+        ["--retention-profile", "replica", "--keep-blocks", "500"],
+        ["--retention-profile", "validator", "--keep-blocks", "500", "--archive-confirmed"],
+        ["--retention-profile", "replica", "--keep-blocks", "1", "--archive-confirmed"],
+    ):
+        with pytest.raises(ValueError):
+            main([*args, *flags])
+        assert not home.exists()
+    assert (
+        main(
+            [*args, "--retention-profile", "replica", "--keep-blocks", "500", "--archive-confirmed"]
+        )
+        == 0
+    )
+    assert json.loads((home / "node.json").read_text())["retention"] == {
+        "profile": "replica",
+        "keep_blocks": 500,
+        "archive_confirmed": True,
+    }
