@@ -119,31 +119,6 @@ def _secret_sources(
     return sources
 
 
-def validate_secret_sources(
-    args: argparse.Namespace,
-    *,
-    env_attr: str,
-    file_attr: str,
-    stdin_attr: str,
-    secret_name: str,
-    env_flag: str,
-    file_flag: str,
-    stdin_flag: str,
-    required: bool = False,
-) -> None:
-    _secret_sources(
-        args,
-        env_attr=env_attr,
-        file_attr=file_attr,
-        stdin_attr=stdin_attr,
-        secret_name=secret_name,
-        env_flag=env_flag,
-        file_flag=file_flag,
-        stdin_flag=stdin_flag,
-        required=required,
-    )
-
-
 def load_secret_from_args(
     args: argparse.Namespace,
     *,

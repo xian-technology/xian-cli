@@ -13,7 +13,3 @@ class BackendRequest:
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
-
-
-def drop_none(payload: dict[str, object | None]) -> dict[str, object]:
-    return {key: value for key, value in payload.items() if value is not None}

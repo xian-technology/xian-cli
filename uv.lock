@@ -684,7 +684,7 @@ name = "xian-tech-cli"
 version = "0.4.1"
 source = { editable = "." }
 dependencies = [
-    { name = "pynacl" },
+    { name = "cryptography" },
     { name = "xian-tech-abci" },
     { name = "xian-tech-compiler-core" },
     { name = "xian-tech-py", extra = ["hybrid"] },
@@ -700,7 +700,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pynacl", specifier = ">=1.6.2,<2" },
+    { name = "cryptography", specifier = ">=50,<51" },
     { name = "xian-tech-abci", editable = "../xian-abci" },
     { name = "xian-tech-compiler-core", directory = "../xian-contracting/packages/xian-compiler-core" },
     { name = "xian-tech-py", extras = ["hybrid"], editable = "../xian-py" },

@@ -12,12 +12,12 @@ license-files = ["LICENSE"]
 authors = [{ name = "Xian Core Team" }]
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "pynacl>=1.6.2,<2",
+    "cryptography>=50,<51",
     "xian-tech-abci>=0.12.1,<0.13",
     "xian-tech-compiler-core>=0.3.1,<0.4",
     "xian-tech-py[hybrid]>=0.7.1,<0.8",
 ]
-keywords = ["blockchain", "cometbft", "cli", "operator", "xian"]
+keywords = ["blockchain", "malachite", "cli", "operator", "xian"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: System Administrators",

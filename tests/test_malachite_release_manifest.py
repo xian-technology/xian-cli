@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from xian_cli.cli import main
-from xian_cli.models import read_network_manifest, read_node_profile
+from xian_cli.models import read_network_manifest
 
 
 @pytest.fixture
@@ -38,9 +38,7 @@ def native_recipe() -> dict:
     }
 
 
-def test_native_recipe_preserves_every_pin_in_network_manifest_and_node_profile(
-    tmp_path, native_recipe
-):
+def test_native_recipe_preserves_every_pin_in_network_manifest(tmp_path, native_recipe):
     base = {"schema_version": 1, "name": "local", "node_release_manifest": native_recipe}
     manifest = tmp_path / "manifest.json"
     manifest.write_text(
@@ -48,15 +46,11 @@ def test_native_recipe_preserves_every_pin_in_network_manifest_and_node_profile(
             base | {"chain_id": "local", "genesis": {"kind": "source", "source": "genesis.json"}}
         )
     )
-    profile = tmp_path / "profile.json"
-    profile.write_text(json.dumps(base | {"network": "local", "moniker": "local"}))
-
     assert read_network_manifest(manifest)["node_release_manifest"] == native_recipe
     assert "block_policy_mode" not in read_network_manifest(manifest)
-    assert read_node_profile(profile)["node_release_manifest"] == native_recipe
 
 
-def test_native_manifest_rejects_the_cometbft_block_policy(tmp_path, native_recipe):
+def test_native_manifest_rejects_a_block_policy(tmp_path, native_recipe):
     path = tmp_path / "manifest.json"
     path.write_text(
         json.dumps(
@@ -78,10 +72,10 @@ def test_native_manifest_rejects_the_cometbft_block_policy(tmp_path, native_reci
 @pytest.mark.parametrize(
     ("section", "field", "value", "error"),
     [
-        ("consensus", "engine", "cometbft", "consensus"),
+        ("consensus", "engine", "unsupported", "consensus"),
         ("build", "malachite_cargo_lock_sha256", "a", "malachite_cargo_lock_sha256"),
         ("build", "python_image", "python:3.14-bookworm", "python_image"),
-        ("build", "cometbft_version", "0.40.0", "cometbft_version"),
+        ("build", "unsupported_version", "0.40.0", "unsupported_version"),
         (
             "components",
             "xian-abci",
@@ -94,18 +88,9 @@ def test_native_recipe_rejects_mixed_engines_and_floating_pins(
     tmp_path, native_recipe, section, field, value, error
 ):
     native_recipe[section][field] = value
-    profile = {
-        "schema_version": 1,
-        "name": "local",
-        "network": "local",
-        "moniker": "local",
-        "node_release_manifest": native_recipe,
-    }
-    path = tmp_path / "profile.json"
-    path.write_text(json.dumps(profile))
-
+    _native_bundle_arguments(tmp_path, native_recipe)
     with pytest.raises(ValueError, match=error):
-        read_node_profile(path)
+        read_network_manifest(tmp_path / "manifest.json")
 
 
 def _native_bundle_arguments(tmp_path, native_recipe, **overrides):
@@ -137,7 +122,7 @@ def _native_bundle_arguments(tmp_path, native_recipe, **overrides):
 def test_native_operator_bundle_pins_written_genesis_and_guides_native_prepare(
     tmp_path, native_recipe, capsys
 ):
-    source = (Path(__file__).parent / "fixtures" / "genesis.json").read_bytes()
+    source = b'{"chain_id": "xian-testnet-1"}\n'
     (tmp_path / "genesis.json").write_bytes(source)
     bundle = tmp_path / "bundle"
     assert main(_native_bundle_arguments(tmp_path, native_recipe)) == 0
@@ -205,63 +190,14 @@ def test_native_bundle_requires_the_manifest_chain(tmp_path, native_recipe, gene
     assert not (tmp_path / "bundle.tar.gz").exists()
 
 
-@pytest.mark.parametrize(
-    "command",
-    [
-        ["setup", "node"],
-        ["network", "create", "local", "--chain-id", "local"],
-        ["network", "join", "node-a", "--network", "local"],
-        ["node", "init", "node-a"],
-        ["node", "start", "node-a"],
-        ["node", "status", "node-a"],
-        ["node", "stop", "node-a"],
-        ["snapshot", "restore", "node-a"],
-        ["doctor", "node-a"],
-    ],
-)
-def test_current_stack_guides_legacy_commands_before_profile_access(
-    tmp_path, native_recipe, command
-):
-    stack = tmp_path / "xian-stack"
-    stack.mkdir()
-    (stack / "release-manifest.json").write_text(json.dumps(native_recipe))
-
-    with pytest.raises(ValueError, match=r"xian network localnet.*xian node malachite prepare"):
-        main([*command, "--base-dir", str(tmp_path), "--stack-dir", str(stack)])
-    assert not (tmp_path / "nodes").exists()
+def test_native_manifest_rejects_an_unsupported_release_version(tmp_path, native_recipe):
+    native_recipe["schema_version"] = 1
+    _native_bundle_arguments(tmp_path, native_recipe)
+    with pytest.raises(ValueError, match="schema_version"):
+        read_network_manifest(tmp_path / "manifest.json")
 
 
-def test_archived_stack_refuses_malachite_network_join(tmp_path, native_recipe):
-    stack = tmp_path / "xian-stack"
-    stack.mkdir()
-    (stack / "release-manifest.json").write_text(json.dumps({"schema_version": 1}))
-    manifest = tmp_path / "native.json"
-    manifest.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "name": "local",
-                "chain_id": "local",
-                "genesis": {"kind": "source", "source": "genesis.json"},
-                "node_release_manifest": native_recipe,
-            }
-        )
-    )
-
-    with pytest.raises(ValueError, match=r"selects Malachite.*xian node malachite prepare"):
-        main(
-            [
-                "network",
-                "join",
-                "node-a",
-                "--network",
-                "local",
-                "--network-manifest",
-                str(manifest),
-                "--base-dir",
-                str(tmp_path),
-                "--stack-dir",
-                str(stack),
-            ]
-        )
-    assert not (tmp_path / "nodes").exists()
+def test_bundle_requires_explicit_time(tmp_path, native_recipe):
+    genesis = {"kind": "bundle", "bundle": "local"}
+    with pytest.raises(ValueError, match="genesis_time"):
+        main(_native_bundle_arguments(tmp_path, native_recipe, genesis=genesis))

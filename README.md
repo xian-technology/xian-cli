@@ -1,7 +1,7 @@
 # xian-cli
 
 `xian-cli` is the operator-facing and automation-facing control plane for
-Xian. It owns manifests, node profiles, lifecycle commands, health checks,
+Xian. It owns manifests, operator bundles, node preparation,
 local bootstrap flows, and JSON-first client commands without turning
 `xian-abci`, `xian-py`, or `xian-stack` into user-facing tools.
 
@@ -15,10 +15,10 @@ workspace layout or explicit `--stack-dir` and `--configs-dir` flags.
 ```mermaid
 flowchart LR
   Operator["Operator or automation"] --> CLI["xian CLI"]
-  CLI --> Configs["xian-configs manifests and templates"]
+  CLI --> Configs["xian-configs manifests"]
   CLI --> Stack["xian-stack backend"]
   CLI --> SDK["xian-py client"]
-  Configs --> Profiles["Network and node profiles"]
+  Configs --> Bundles["Operator bundles"]
   Stack --> Runtime["Local node runtime"]
   SDK --> Node["Running Xian node"]
   Runtime --> Node
@@ -112,188 +112,24 @@ the manifest chain ID and any pinned SHA-256, including its original file
 formatting. The bundled manifest records the SHA-256 so operators can
 compare it against the coordinator's trusted pin before preparing a home.
 
-## Historical CometBFT Workflows
+### Validator keys
 
-These commands require the matching archived Stack checkout. Pass it with
-`--stack-dir`. For Malachite, use `xian network localnet` or prepare a fresh
-home with `xian node malachite prepare` and use the native deployment playbook.
-
-Guided node setup:
+For a locally held consensus key, generate a private hex seed in a fresh
+directory. Choose the suite specified by genesis. This example uses ML-DSA-65.
 
 ```bash
-uv run xian setup node
+xian keys validator generate --validator-key-type ml_dsa_65 --out-dir ./private
+xian keys validator prove --key-file ./private/validator.key \
+  --chain-id "$CHAIN_ID" --account "$ACCOUNT"
 ```
 
-For scripted review without changing files:
+Generation prints the public key, suite and path. Keep `validator.key` private
+and pass it to `node malachite prepare --validator-key` on the signing host.
+The proof command is for ML-DSA-65 enrollment with `validators.register`.
+It prints `consensus_public_key` and `consensus_proof` for the specified chain
+and account. Keep the validator seed separate from the account credential.
 
-```bash
-uv run xian setup node --mode join --network mainnet --name validator-1 --plan
-```
-
-Validator key generation validates both output files before writing either.
-Existing key or metadata files require `--force`; unsafe secret-file permissions
-or symlinks are refused before replacing any key material.
-
-Create a local network from a template:
-
-```bash
-uv run xian network template list
-uv run xian network create local-dev --chain-id xian-local-1 \
-  --template single-node-dev --generate-validator-key --init-node
-uv run xian node start local-dev
-uv run xian node status local-dev
-```
-
-`single-node-dev` is the full self-contained development profile. It enables
-BDS/Postgres, the read-only GraphQL endpoint and GraphiQL browser UI, the node
-dashboard, Prometheus, and Grafana. Host-facing endpoints stay on loopback;
-inspect their effective URLs with `xian node endpoints local-dev`. Periodic
-five-second blocks keep contract time advancing while the node is idle.
-
-The local MatRiCT+ pool uses ordinary signed transactions and its own
-committed genesis capability.
-
-A profile's `advanced.metrics.host` and `advanced.metrics.port` are the host
-address and port the stack publishes the node's app metrics on
-(`XIAN_APP_METRICS_HOST`/`XIAN_APP_METRICS_PORT`, default `127.0.0.1:9108`, so
-local only). Inside the container the node always listens on `0.0.0.0:9108`. A
-non-loopback host needs the stack's public-metrics opt-in.
-
-The transaction fee policy is chain state chosen at genesis, not node
-configuration. Every fee mode carries hard chi caps: `--max-tx-chi` (default
-200,000) bounds `chi_supplied` per transaction and `--max-block-chi` (default
-3,000,000) bounds the block's total. On a running chain, validators can
-change the caps through a governed `__fee_policy` state patch. For a metered 0-fee local network, pass
-`--tx-fee-mode free_metered` to `network create` or `setup node --mode local`;
-the cap flags work the same in both modes. A bundle network records
-the policy as `fee_policy` in its manifest and every `node init` builds it into
-genesis; a generated genesis carries it directly. Joining nodes cannot choose
-it, and node profiles or `xian.toml` that set fee keys are rejected.
-
-Node profiles start with the shared node defaults, apply template choices and
-explicit flags, and save the resolved values. Existing explicit profile values
-stay fixed; fields omitted from a profile receive the installed release's defaults.
-
-Block production defaults come from the selected network template or manifest.
-For on-demand local development, use `--block-policy-mode on_demand`; for
-scheduled empty blocks, pass both a mode and empty-block interval:
-
-```bash
-uv run xian setup node --mode local --network local-dev \
-  --block-policy-mode periodic --block-policy-interval 1s
-```
-
-The interval controls CometBFT empty-block scheduling. It is not an exact
-finalized block-time target: observed cadence is still bounded by normal
-CometBFT consensus timing, especially `timeout_commit`, and block execution
-time.
-
-Join a manifest-backed shared network with the lean `validator` template (the
-node and monitoring; BDS, GraphQL and the dashboard stay off):
-
-```bash
-uv run xian network join mainnet-node --network mainnet \
-  --template validator --generate-validator-key \
-  --init-node
-uv run xian node start mainnet-node
-uv run xian node health mainnet-node
-uv run xian node endpoints mainnet-node
-```
-
-Package a clean operator handoff bundle for a network manifest:
-
-```bash
-uv run xian network package-operator-bundle mainnet \
-  --bootstrap-seed '<node_id>@<public-host>:26656' \
-  --archive
-```
-
-The bundle pins the shipped genesis with `genesis_sha256` (manifest,
-`operator-bundle.json`, README); `node init` refuses any genesis whose
-installed `config/genesis.json` hashes differently. Publish that value through
-a separate channel so participants can check the bundle they received.
-
-Inspect or recover a configured node:
-
-```bash
-uv run xian doctor mainnet-node
-uv run xian doctor mainnet-node --skip-live-checks
-uv run xian snapshot restore mainnet-node
-```
-
-Application logs default to seven-day retention, 50 MiB segments and a
-250 MiB total budget. Use `--app-log-max-file-mb` and
-`--app-log-max-total-mb` on setup/create/join to override the local node profile.
-The total must be at least the segment limit; disk pressure from logging may
-remove older records before seven days. See the node logging guide in
-`xian-docs-web/node/managing.md` for diagnostic and container-log boundaries.
-
-Advanced runtime settings cover CometBFT and application metrics. Numeric
-timing and ratio options in node profiles and templates must be finite.
-
-Xian pins its CometBFT source and optional ABCI flush-timer patch in the release manifest. Bootstrap through ordinary replay from
-genesis or a verified full-node-store snapshot. `node init` and `node start`
-require P2P application state sync to be disabled in the installed CometBFT
-configuration. `--skip-health-check` skips the startup RPC wait and still
-validates this configuration. `node health` and `doctor` report validation
-under `cometbft_config`.
-
-Node profiles accept CometBFT and metrics settings in the `advanced` section.
-
-`xian snapshot restore` and `node init --restore-snapshot` consume a signed
-full-node-store manifest from `snapshot_url`, verified against the configured
-trusted `snapshot_signing_keys`. The node verifier binds its chain and genesis,
-application root and height, and complete CometBFT stores/checkpoint before
-publishing data. Recipient node/validator keys and signing state stay local.
-This bootstrap trusts the configured snapshot signer; it is not independent
-replay of every block. Application-only `xian-state-snapshot` exports are offline
-data APIs and cannot bootstrap a node.
-
-Release manifest schema 1 preserves the upstream commit, source URL and SHA256.
-Omitting `build.cometbft_abci_flush_patch_sha256` selects stock CometBFT.
-Providing it selects the pinned timer patch. For a registry node, `node status`,
-`node health` and live `doctor` compare the version printed by the integrated
-container to that intent. Health and doctor fail on a mismatch. The status
-summary reports `cometbft_binary.ok` as null when a historical stock build
-cannot be checked. The version string is diagnostic. For release authenticity,
-verify the image digest through the trusted release channel.
-
-Create a signed full-store archive from a stopped nonvalidator home:
-
-```bash
-uv run xian node stop snapshot-source
-uv run xian snapshot export snapshot-source \
-  --archive-output ./node-store.tar.gz \
-  --manifest-output ./node-store.manifest.json \
-  --snapshot-url https://snapshots.example/node-store.tar.gz \
-  --signing-key-file /private/publisher.key
-```
-
-For ML-DSA-65, run `python -m xian.snapshot_attestation /private/publisher.key`
-in the node Python environment on an offline publisher. Independently install the
-printed `ml-dsa-65:<public-key-hex>` pin in `snapshot_signing_keys`. The exporter
-reads the private, owner-only key file and writes a signed v3 manifest and local
-archive. Classic publishers can use an owner-only 32-byte Ed25519 seed in hex
-for v2 manifests. It uses the profile's current node image for native
-store inspection, so a host Go binary is not required. Both export and restore
-require a successful stopped-runtime status check; unknown status, paused or
-restarting containers are refused. A known-empty
-fresh home can be restored after its own genesis/configuration/keys are initialized.
-
-On classical homes, existing `recovery apply` plans may supply an independently trusted archive
-SHA256 as a lower-level alternative to a signed manifest. The canonical verifier
-still requires complete full-store/genesis/application/native-history/resource
-checks. A PQ pin, ML-DSA-65 consensus genesis or account registry requires a signed v3 manifest. A plan checksum then additionally pins one archive. `--skip-stop`
-skips issuing the stop command, not the stopped-runtime proof.
-
-Recovery plans keep an explicit manual incident policy: `target_height`,
-`trusted_block_hash`, and `trusted_app_hash` are not automatically compared to
-the restored checkpoint. The plan layer checks chain consistency and, when
-live RPC is available, that the live height is at least the target. The canonical
-verifier checks the archive's own full-store checkpoint and trust inputs.
-Operators must compare that checkpoint with the incident plan before using
-`--yes` or starting the restored node; JSON output retains
-`requires_manual_hash_confirmation: true` and the manual hash fields.
+### Client commands
 
 Wallet, query, and transaction automation against a running node:
 
@@ -388,14 +224,8 @@ uv run xian client query balance \
 - **Operator UX lives here.** Deterministic node logic stays in `xian-abci`,
   and local runtime orchestration stays in `xian-stack`. This repo is the
   control plane that ties them together.
-- **Explicit artifacts, not hidden state.** Manifests and node profiles are
-  human-readable files. The CLI inspects, generates, and updates them; it
-  does not invent state outside them.
-- **Templates accelerate, never lock in.** Templates shorten common network
-  setups, but an operator who knows what they are doing should still be able to
-  work directly with manifests, profiles, and node homes.
-- **Diagnostics are first-class.** Health, endpoint discovery, and `doctor`
-  paths are core features, not afterthoughts.
+- Verify the exact genesis bytes and peer identities before preparing a home.
+- Use `doctor` for workspace checks and `network localnet status` for running validators.
 - **JSON-first for automation.** Client commands and inspection commands emit
   machine-readable output suitable for scripts and CI.
 
@@ -405,18 +235,18 @@ uv run xian client query balance \
   integration.
   - `cli.py`, `parser.py` — argument parsing and command dispatch.
   - `client/` — wallet, query, call, simulate, and transaction commands.
-  - `config_repo.py`, `models.py` — manifest and profile schemas.
+  - `config_repo.py`, `models.py` — network manifest validation.
   - `abci_bridge.py`, `runtime.py` — node-runtime integration.
   - `contract_bundles.py` — hash-pinned contract-bundle validation.
 - `scripts/` — install / packaging helpers (e.g. `install.sh`, `install.ps1`).
-- `tests/` — CLI behavior and manifest / profile validation coverage.
+- `tests/` — CLI behavior and manifest validation coverage.
 - `docs/` — architecture, lifecycle contract, distribution notes, backlog.
 
 ## Capabilities
 
 - native localnet initialization, start, status, logs, and stop
 - hash-verified Malachite node preparation and operator bundles
-- workspace diagnostics and historical profile inspection
+- workspace diagnostics
 - Xian VM artifact generation from contract source for offline inspection
 - hash-pinned contract-bundle validation
 - wallet, query, call / simulate, and transaction automation via `xian-py`
@@ -429,7 +259,7 @@ to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
 
 ## Command Groups
 
-- `xian keys ...` — generate validator and account material
+- `xian keys ...` — generate validator seeds and prove enrollment
 - `xian network localnet ...` — manage a native local development network
 - `xian network package-operator-bundle ...` — package a shareable operator handoff
 - `xian node malachite prepare ...` — prepare a native node home with exact genesis bytes
@@ -441,7 +271,8 @@ to the confirmed chain wire policy using `--account-policy-version 1` or `2`.
 
 ## Validation
 
-Keep `xian-meta` in the sibling workspace for the shared node profile fixtures.
+Run from the sibling workspace with `xian-abci`, `xian-configs`, `xian-contracting`,
+`xian-py` and `xian-stack` checked out.
 
 ```bash
 uv sync --group dev

@@ -3,23 +3,22 @@
 ## Purpose
 
 This package contains the `xian-cli` command surface and the supporting models
-behind network manifests, node profiles, and backend integration.
+behind network manifests and backend integration.
 
 ## Contents
 
 - `cli.py`: the top-level command parser and workflow implementation
 - `commands/`: focused command implementations
-  - `catalog.py`: template, contract, and key commands
-  - `network.py`: network create/join and operator bundle packaging
-  - `node.py`: node init/start/stop/status/endpoints/health and snapshots
-  - `node_context.py`: shared profile, genesis, key, home, and snapshot helpers
-  - `recovery.py`: recovery plan validation and application
-  - `doctor.py`: workspace and node diagnostics
-  - `common.py`: small shared formatting and runtime-option helpers
+  - `catalog.py`: contract tools
+  - `network.py`: operator bundle packaging
+  - `localnet.py`: local validator management
+  - `malachite.py`: native node preparation
+  - `validator.py`: local seed generation and enrollment proofs
+  - `doctor.py`: workspace diagnostics
 - `client/`: automation-oriented wallet/query/transaction commands backed by
   `xian-py`, including source-backed contract submission
-- `models.py`: typed manifest, profile, and related config models
-- `config_repo.py`: canonical network/template resolution
+- `models.py`: network manifest validation
+- `config_repo.py`: canonical network manifest resolution
 - `contract_bundles.py`: hash-pinned contract bundle validation helpers
 - `contract build-artifacts`: offline artifact generation through
   `xian_compiler_core` (no `xian-tech-contracting` import)

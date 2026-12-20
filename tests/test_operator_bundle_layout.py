@@ -1,4 +1,4 @@
-"""Files, seeds and archive of `xian network package-operator-bundle`."""
+"""Files and archive of `xian network package-operator-bundle`."""
 
 import io
 import json
@@ -10,19 +10,11 @@ import pytest
 
 from xian_cli.cli import main
 
-pytestmark = pytest.mark.usefixtures("historical_stack_release")
-
 CONFIGS_DIR = Path(__file__).resolve().parents[2] / "xian-configs"
-BUNDLED_MANIFEST = "dist/shared-operator-bundle/networks/shared/manifest.json"
-SEED_PLACEHOLDER = "REPLACE_WITH_<node_id>@<public-host>:26656"
 BUNDLE_FILES = [
     "networks/shared/manifest.json",
     "networks/shared/genesis.json",
-    "bootstrap-seed.txt",
     "README.md",
-    "SMOKE-CHECKLIST.md",
-    "participant-join.sh",
-    "participant-bds-node.sh",
 ]
 
 
@@ -33,16 +25,19 @@ def run_cli(*argv: str) -> dict:
     return json.loads(stdout.getvalue())
 
 
-def create_network(base_dir: Path, *extra: str) -> None:
-    run_cli(
-        "network",
-        "create",
-        "shared",
-        "--base-dir",
-        str(base_dir),
-        "--chain-id",
-        "shared-1",
-        *extra,
+def create_network(base_dir: Path) -> None:
+    network = base_dir / "networks/shared"
+    network.mkdir(parents=True)
+    (network / "genesis.json").write_text(json.dumps({"chain_id": "shared-1"}))
+    (network / "manifest.json").write_text(
+        json.dumps(
+            {
+                "name": "shared",
+                "chain_id": "shared-1",
+                "schema_version": 1,
+                "genesis": {"kind": "source", "source": "./genesis.json"},
+            }
+        )
     )
 
 
@@ -57,57 +52,6 @@ def package(base_dir: Path, *extra: str) -> dict:
         str(CONFIGS_DIR),
         *extra,
     )
-
-
-def test_bundle_without_seeds_writes_a_placeholder_seed_and_metadata(tmp_path):
-    create_network(tmp_path)
-
-    result = package(tmp_path)
-
-    bundle_dir = tmp_path / "dist" / "shared-operator-bundle"
-    assert result == {
-        "bundle_dir": str(bundle_dir),
-        "manifest_path": str(bundle_dir / "networks" / "shared" / "manifest.json"),
-        "genesis_path": str(bundle_dir / "networks" / "shared" / "genesis.json"),
-        "network": "shared",
-        "chain_id": "shared-1",
-        "archive_path": None,
-    }
-    assert (bundle_dir / "bootstrap-seed.txt").read_text() == f"{SEED_PLACEHOLDER}\n"
-    metadata = json.loads((bundle_dir / "operator-bundle.json").read_text())
-    assert metadata["schema"] == "xian.operator_bundle.v1"
-    assert metadata["bootstrap_seed"] == SEED_PLACEHOLDER
-    assert metadata["files"] == BUNDLE_FILES
-    assert metadata["source_manifest"] == str(
-        (tmp_path / "networks" / "shared" / "manifest.json").resolve()
-    )
-    bundled = json.loads((bundle_dir / "networks" / "shared" / "manifest.json").read_text())
-    assert bundled["p2p"] == {"seeds": [], "persistent_peers": []}
-
-
-def test_manifest_seed_is_the_default_bootstrap_seed(tmp_path):
-    create_network(tmp_path, "--seed", "first@10.0.0.1:26656", "--seed", "second@10.0.0.2:26656")
-
-    package(tmp_path)
-
-    bundle_dir = tmp_path / "dist" / "shared-operator-bundle"
-    assert (bundle_dir / "bootstrap-seed.txt").read_text() == "first@10.0.0.1:26656\n"
-    bundled = json.loads((bundle_dir / "networks" / "shared" / "manifest.json").read_text())
-    assert bundled["p2p"]["seeds"] == ["first@10.0.0.1:26656", "second@10.0.0.2:26656"]
-
-
-def test_explicit_seed_joins_the_manifest_seeds_once(tmp_path):
-    create_network(tmp_path, "--seed", "first@10.0.0.1:26656")
-
-    package(tmp_path, "--bootstrap-seed", "first@10.0.0.1:26656")
-    bundled = json.loads((tmp_path / BUNDLED_MANIFEST).read_text())
-    assert bundled["p2p"]["seeds"] == ["first@10.0.0.1:26656"]
-
-    package(tmp_path, "--bootstrap-seed", "new@10.0.0.9:26656", "--force")
-    bundled = json.loads((tmp_path / BUNDLED_MANIFEST).read_text())
-    assert bundled["p2p"]["seeds"] == ["first@10.0.0.1:26656", "new@10.0.0.9:26656"]
-    seed_file = tmp_path / "dist/shared-operator-bundle/bootstrap-seed.txt"
-    assert seed_file.read_text() == "new@10.0.0.9:26656\n"
 
 
 def test_relative_output_is_under_the_base_dir_and_must_be_a_directory(tmp_path):
@@ -139,7 +83,7 @@ def test_archive_holds_the_bundle_and_is_not_overwritten_without_force(tmp_path)
 def test_repackaging_excludes_files_created_by_a_participant(tmp_path):
     create_network(tmp_path)
     bundle_dir = Path(package(tmp_path)["bundle_dir"])
-    for name in ("keys/joined/priv_validator_key.json", "nodes/joined/profile.json"):
+    for name in ("keys/joined/validator.key", "nodes/joined/node.json"):
         path = bundle_dir / name
         path.parent.mkdir(parents=True)
         path.write_text("participant data")
@@ -151,4 +95,27 @@ def test_repackaging_excludes_files_created_by_a_participant(tmp_path):
     assert files == {
         f"shared-operator-bundle/{name}" for name in [*BUNDLE_FILES, "operator-bundle.json"]
     }
-    assert (bundle_dir / "keys/joined/priv_validator_key.json").read_text() == "participant data"
+    assert (bundle_dir / "keys/joined/validator.key").read_text() == "participant data"
+
+
+def test_archive_includes_only_manifest_catalog(tmp_path):
+    import hashlib
+
+    create_network(tmp_path)
+    folder = tmp_path / "networks/shared"
+    catalog = folder / "privacy" / "artifacts.json"
+    catalog.parent.mkdir()
+    catalog.write_bytes(b"{}")
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["privacy_artifact_catalog"] = {
+        "path": "privacy/artifacts.json",
+        "sha256": hashlib.sha256(catalog.read_bytes()).hexdigest(),
+    }
+    path.write_text(json.dumps(manifest))
+    result = package(tmp_path, "--archive")
+    with tarfile.open(result["archive_path"]) as tar:
+        assert (
+            tar.extractfile("shared-operator-bundle/networks/shared/privacy/artifacts.json").read()
+            == b"{}"
+        )
