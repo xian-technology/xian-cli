@@ -81,16 +81,20 @@ def _bds(url: str) -> dict:
         "indexed_height": status["indexed"].get("indexed_height"),
         "current_block_height": status.get("current_block_height"),
         "height_lag": status.get("height_lag"),
+        "index_height_delta": status.get("index_height_delta"),
         "alerts_clear": status.get("alerts") == [],
     }
 
 
 def _index_healthy(bds: dict, height: int) -> bool:
+    delta = bds.get("index_height_delta")
     return (
         bds.get("worker_running") is True
         and bds.get("index_ready") is True
         and bds.get("db_status") == "ok"
         and bds.get("alerts_clear") is True
+        and type(delta) is int
+        and delta == 0
         and _count(bds.get("height_lag")) == 0
         and _count(bds.get("indexed_height")) == _count(bds.get("current_block_height")) >= height
     )

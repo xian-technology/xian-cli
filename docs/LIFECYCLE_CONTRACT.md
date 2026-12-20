@@ -89,7 +89,9 @@ Without `--require-bds`, BDS is informational. An unavailable or disabled
 index reports `available: false`. When required, the worker and database
 must be healthy, the index verified, the alerts clear and the indexed height
 equal to the indexer's observed chain tip with zero lag and no regression
-from the status probe. The report includes `height_lag` even during catch-up.
+from the status probe. Health also requires a signed `index_height_delta`
+of zero. A negative delta means the index is ahead even though `height_lag`
+reports zero. The report includes both fields during catch-up.
 
 ### Storage measurements
 

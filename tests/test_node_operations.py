@@ -19,6 +19,7 @@ def rpc(monkeypatch):
         "indexed": {"indexed_height": 100},
         "current_block_height": 100,
         "height_lag": 0,
+        "index_height_delta": 0,
         "alerts": [],
     }
     methods = {
@@ -117,6 +118,13 @@ def test_replica_never_expected_to_vote_and_bds_is_opt_in(rpc, capsys):
     assert main(["node", "health", "--expect-chain-id", "other"]) == 1
     status["sync_info"]["catching_up"] = True
     assert main(["node", "health"]) == 1
+
+
+def test_index_ahead_is_visible_despite_zero_height_lag(rpc, capsys):
+    rpc["/abci_query"].update(index_height_delta=-1, indexed={"indexed_height": 101})
+    assert main(["node", "health", "--require-bds"]) == 1
+    summary = json.loads(capsys.readouterr().out)["bds"]
+    assert summary["available"] and summary["index_height_delta"] == -1
 
 
 @pytest.mark.parametrize("method", ["/status", "/net_info"])
@@ -220,6 +228,10 @@ def test_storage_rejects_overlap_and_mismatched_history(tmp_path, capsys):
         ("/ready", {"height": "1"}),
         ("/abci_query", {"indexed": {"indexed_height": 90}}),
         ("/abci_query", {"worker_running": False}),
+        ("/abci_query", {"index_height_delta": -1}),
+        ("/abci_query", {"index_height_delta": 1}),
+        ("/abci_query", {"index_height_delta": False}),
+        ("/abci_query", {"index_height_delta": None}),
         ("/abci_query", {"alerts": [{"code": "index_history_gap"}]}),
         ("/abci_query", {"db_status": "error"}),
     ],
