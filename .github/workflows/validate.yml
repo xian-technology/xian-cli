@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: xian-technology/xian-abci
-          ref: c77f52bab84bef6868f2b9a29742de06324ba50e
+          ref: 977bdb0a88fb3246ab9c1b1df8ca7b9cf2004698
           path: xian-abci
 
       - name: Check out xian-contracting
