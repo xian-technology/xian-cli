@@ -146,7 +146,8 @@ def test_secret_output_creates_private_parents_without_changing_existing_ones(
 ):
     parent = tmp_path / "wallets"
     if existing_parent:
-        parent.mkdir(mode=0o755)
+        parent.mkdir()
+        parent.chmod(0o755)  # Keep the fixture independent of the test runner's umask.
     with redirect_stdout(io.StringIO()):
         assert (
             main(["client", "wallet", "generate", "--private-key-out", str(parent / "wallet.key")])
