@@ -5,6 +5,14 @@ release. Commands accept `--node-bin` and, where needed, `--app-bin` if
 the executables are outside PATH. Supply a prepared node home containing
 `node.json` and `app/config/genesis.json`.
 
+For the Python-free image, prepare with `--runtime native`. Its target-side
+`init` or `init-snapshot` creates the application copy of the root genesis.
+Use `init-snapshot` on a fresh non-signing destination **before** restoring.
+Use the [image commands](../../xian-stack/docs/VALIDATOR_IMAGE.md#recovery-from-a-certified-snapshot)
+directly on the target. For a CLI-driven offline drill with matching host
+binaries, pass `--app-bin xian-replay` to export, publish, verify, restore
+and recovery validation. The default inspector remains `xian-abci`.
+
 ## Export a snapshot
 
 Stop a **non-signing source replica** at committed height H. Use an

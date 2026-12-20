@@ -103,8 +103,17 @@ xian node malachite prepare \
 Pass private regular files (mode 0600) directly to `--network-key`, `--peer-tls-key` and
 `--validator-key`. Preparation rejects symlinked seeds and group or other
 access. An optional `--validator-key` enables signing with a separate key.
-Transfer the prepared home privately and deploy the signed Malachite image
-with the [native deployment playbook](../xian-deploy/playbooks/malachite.yml).
+Transfer the home privately. The default `--runtime integrated` layout
+continues to work with the signed Malachite image and the
+[deployment playbook](../xian-deploy/playbooks/malachite.yml).
+
+For private qualification with the Python-free validator image, add
+`--runtime native` to the preparation command above. This places the exact
+genesis at the root of the new home. Initialize the application on the
+target with the image's `init` command, or `init-snapshot` for full-store
+recovery into a fresh non-signing replica. Follow the
+[validator image guide](../xian-stack/docs/VALIDATOR_IMAGE.md) for permissions
+and startup. Keep the two layouts and their signing histories separate.
 
 Use `xian network package-operator-bundle` to export the release recipe and
 exact genesis bytes for a Malachite manifest. A source genesis must match

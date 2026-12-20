@@ -45,7 +45,17 @@ def _arguments(tmp_path):
     ]
 
 
-def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("runtime", "genesis_path", "socket"),
+    [
+        ([], "app/config/genesis.json", "/run/xian/malachite.sock"),
+        (["--runtime", "integrated"], "app/config/genesis.json", "/run/xian/malachite.sock"),
+        (["--runtime", "native"], "genesis.json", "/var/lib/xian/malachite/app/replay.sock"),
+    ],
+)
+def test_prepare_validates_the_new_home_and_emits_public_identity(
+    tmp_path, monkeypatch, capsys, runtime, genesis_path, socket
+):
     arguments = _arguments(tmp_path)
     home = tmp_path / "node"
     key = tmp_path / "consensus.key"
@@ -70,9 +80,12 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
         )
 
     monkeypatch.setattr(malachite, "_native_node", native)
-    assert main(arguments + ["--validator-key", str(key), "--metrics"]) == 0
+    assert main(arguments + runtime + ["--validator-key", str(key), "--metrics"]) == 0
     config = json.loads((home / "node.json").read_text())
-    assert config["genesis_path"] == "app/config/genesis.json"
+    assert config["genesis_path"] == genesis_path
+    assert (home / genesis_path).read_bytes() == (tmp_path / "genesis.json").read_bytes()
+    assert (home / "app").exists() == (genesis_path != "genesis.json")
+    assert config["abci_addr"] == socket
     assert config["peer_tls"] == {
         "key": "peer-tls.key",
         "peers": json.loads((tmp_path / "peers.json").read_text()),
@@ -95,9 +108,20 @@ def test_prepare_validates_the_new_home_and_emits_public_identity(tmp_path, monk
     assert seed.decode() not in output
 
 
-def test_prepare_preserves_existing_home_and_cleans_failed_new_homes(tmp_path, monkeypatch):
-    arguments = _arguments(tmp_path)
-    home = tmp_path / "node"
+def test_prepare_rejects_unknown_runtime_before_creating_home(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        main(_arguments(tmp_path) + ["--runtime", "unexpected"])
+    assert exc.value.code == 2
+    assert not (tmp_path / "node").exists()
+
+
+@pytest.mark.parametrize("runtime", ["integrated", "native"])
+def test_prepare_preserves_existing_home_and_cleans_failed_new_homes(
+    tmp_path, monkeypatch, runtime
+):
+    arguments = _arguments(tmp_path) + ["--runtime", runtime]
+    home = tmp_path / "parent/node"
+    arguments[arguments.index("--home") + 1] = str(home)
     key = tmp_path / "network.key"
     key.write_bytes(b"private network seed")
     key.chmod(0o600)
@@ -127,6 +151,14 @@ def test_prepare_rejects_genesis_without_verified_pin(tmp_path):
     assert not (tmp_path / "node").exists()
 
 
+def test_invalid_roster_discards_native_genesis(tmp_path):
+    arguments = _arguments(tmp_path)
+    (tmp_path / "peers.json").write_text("{}")
+    with pytest.raises(ValueError, match="peer roster must be a JSON array"):
+        main(arguments + ["--runtime", "native"])
+    assert not (tmp_path / "node").exists()
+
+
 def test_prepare_refuses_oversized_key_before_native_validation(tmp_path, monkeypatch):
     arguments = _arguments(tmp_path)
     key = tmp_path / "network.key"
@@ -149,8 +181,9 @@ def test_prepare_refuses_nonregular_key(tmp_path):
     assert not (tmp_path / "node").exists()
 
 
-def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch):
-    arguments = _arguments(tmp_path)
+@pytest.mark.parametrize("runtime", ["integrated", "native"])
+def test_prepare_remote_validator_copies_no_signer_key(tmp_path, monkeypatch, runtime):
+    arguments = _arguments(tmp_path) + ["--runtime", runtime]
     home = tmp_path / "node"
     public_key = "ab" * 32
 
@@ -231,8 +264,9 @@ def test_prepare_refuses_legacy_binary_without_peer_pin(tmp_path, monkeypatch):
     assert not (tmp_path / "node").exists()
 
 
-def test_explicit_replica_retention_is_written_and_checked(tmp_path, monkeypatch):
-    args = _arguments(tmp_path)
+@pytest.mark.parametrize("runtime", ["integrated", "native"])
+def test_explicit_replica_retention_is_written_and_checked(tmp_path, monkeypatch, runtime):
+    args = _arguments(tmp_path) + ["--runtime", runtime]
     home = tmp_path / "node"
     monkeypatch.setattr(malachite, "_native_node", lambda *args: "")
     monkeypatch.setattr(malachite, "_identity", lambda *args: {})

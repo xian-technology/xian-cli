@@ -17,6 +17,12 @@ from xian_cli.secret_files import assert_private_mode, assert_secret_file_permis
 # The native seed reader accepts the hex key and surrounding whitespace up to this limit.
 MAX_SEED_FILE_BYTES = 128
 
+# The native image initializes app/ on the target from the verified root genesis.
+_RUNTIME_PATHS = {
+    "integrated": ("app/config/genesis.json", "/run/xian/malachite.sock"),
+    "native": ("genesis.json", "/var/lib/xian/malachite/app/replay.sock"),
+}
+
 
 def _native_node(binary: str | Path, *args: str | Path, timeout: int | None = 30) -> str:
     result = subprocess.run(
@@ -94,9 +100,9 @@ def _prepare(args: argparse.Namespace) -> int:
     home = args.home.expanduser().absolute()
     home.mkdir(mode=0o700, parents=True)
     try:
-        genesis_path = home / "app" / "config" / "genesis.json"
-        genesis_path.parent.mkdir(parents=True)
-        genesis_path.write_bytes(genesis)
+        genesis_path, socket = _RUNTIME_PATHS[args.runtime]
+        (home / genesis_path).parent.mkdir(parents=True, exist_ok=True)
+        (home / genesis_path).write_bytes(genesis)
 
         _copy_key(args.peer_tls_key, home / "peer-tls.key")
         peers = json.loads(args.peer_roster.read_text(encoding="utf-8"))
@@ -108,11 +114,11 @@ def _prepare(args: argparse.Namespace) -> int:
         else:
             _copy_key(args.network_key, network_key)
         candidate = {
-            "genesis_path": "app/config/genesis.json",
+            "genesis_path": genesis_path,
             "data_dir": "consensus",
             "network_key": "network.key",
             "peer_tls": {"key": "peer-tls.key", "peers": peers},
-            "abci_addr": "/run/xian/malachite.sock",
+            "abci_addr": socket,
             "rpc_addr": "127.0.0.1:26657",
             "p2p_addr": f"/ip4/{args.private_ip}/tcp/26656",
             "peers": args.peer,
@@ -158,6 +164,12 @@ def register_malachite_commands(node_subparsers) -> None:
         "prepare", allow_abbrev=False, help="prepare a new node home for a fresh chain"
     )
     prepare.add_argument("--home", required=True, type=Path)
+    prepare.add_argument(
+        "--runtime",
+        choices=_RUNTIME_PATHS,
+        default="integrated",
+        help="home layout for the integrated image (default) or Python-free native image",
+    )
     prepare.add_argument("--genesis", required=True, type=Path)
     prepare.add_argument(
         "--genesis-sha256", required=True, help="trusted SHA-256 of exact file bytes"

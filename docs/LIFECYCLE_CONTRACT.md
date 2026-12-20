@@ -38,9 +38,23 @@ confirm the genesis digest and peer identities independently.
 
 ## Prepared hosts
 
-`xian node malachite prepare` creates a fresh private directory. It installs
-the verified genesis at `app/config/genesis.json`, writes `node.json` and
-checks the configuration with `xian-malachite`. Each node needs distinct
+`xian node malachite prepare` creates a fresh private directory, installs the
+verified genesis, writes `node.json` and checks the configuration with
+`xian-malachite`. Select the layout to match the target image.
+
+| Runtime | Genesis relative to the home | Application socket inside the container |
+| --- | --- | --- |
+| `integrated` (default) | `app/config/genesis.json` | `/run/xian/malachite.sock` |
+| `native` | `genesis.json` | `/var/lib/xian/malachite/app/replay.sock` |
+
+For `--runtime native`, transfer the complete prepared home to the target
+and use the [validator image](../../xian-stack/docs/VALIDATOR_IMAGE.md) to
+create `app/` once. Use `init` for fresh genesis or checkpoint replay.
+Use `init-snapshot` for a new non-signing full-store destination. Reuse
+the existing volume for restarts. Preparing a home never migrates an
+existing installation or restores signing history.
+
+Each node needs distinct
 network and peer TLS keys. A validator supplies either a local signing seed
 or a remote signer public key. An unsigned replica supplies neither.
 
@@ -124,6 +138,12 @@ and retained history. Manual pruning is restricted to stopped, non-signing
 replicas. Use `--node-bin PATH` on either command to select the native
 executable. Confirm the application home and socket correspond to the same
 replica, and keep the socket private.
+
+For the native image, stop the replica and use its `prune-history` command
+with `--retain-from` and `--dry-run` or `--archive-confirmed`. The image
+starts its own application for each invocation.
+
+For the integrated runtime, follow these steps.
 
 1. Stop the node and inspect its store.
 2. In a separate terminal, start `xian-abci --malachite-home "$HOME_DIR/app" --socket "$SOCKET"`
