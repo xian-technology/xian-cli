@@ -81,6 +81,40 @@ def _normalize_manifest_fee_policy(payload: dict, genesis: dict) -> dict | None:
     return canonical_fee_policy(value)
 
 
+def _normalize_execution_schedule(payload: dict) -> dict | None:
+    """The genesis schedule's governance timing; the chain's genesis must match it."""
+    value = _require_optional_object(payload, "execution_schedule")
+    if value is None:
+        return None
+    _reject_unknown_fields(
+        value,
+        allowed={"min_lead_blocks", "cancel_cutoff_blocks"},
+        label="execution_schedule",
+    )
+    lead = _require_positive_int_no_default(value, "min_lead_blocks")
+    cutoff = _require_positive_int_no_default(value, "cancel_cutoff_blocks")
+    if cutoff >= lead:
+        raise ValueError("execution_schedule cancel_cutoff_blocks must be below min_lead_blocks")
+    return {"min_lead_blocks": lead, "cancel_cutoff_blocks": cutoff}
+
+
+def _normalize_replay_floor(payload: dict) -> dict | None:
+    """The certified snapshot below which current releases cannot replay; null at launch."""
+    value = _require_optional_object(payload, "replay_floor")
+    if value is None:
+        return None
+    _reject_unknown_fields(
+        value,
+        allowed={"height", "snapshot_sha256", "protocol"},
+        label="replay_floor",
+    )
+    return {
+        "height": _require_positive_int_no_default(value, "height"),
+        "snapshot_sha256": _require_sha256(value, "snapshot_sha256"),
+        "protocol": _require_positive_int_no_default(value, "protocol"),
+    }
+
+
 def _require_bool(payload: dict, key: str, *, default: bool) -> bool:
     value = payload.get(key, default)
     if not isinstance(value, bool):
@@ -345,6 +379,8 @@ def normalize_network_manifest(payload: dict) -> dict:
             "runtime_features",
             "fee_policy",
             "node_release_manifest",
+            "execution_schedule",
+            "replay_floor",
         },
         label="network manifest",
     )
@@ -375,6 +411,8 @@ def normalize_network_manifest(payload: dict) -> dict:
         "runtime_features": _normalize_runtime_features(payload),
         "fee_policy": _normalize_manifest_fee_policy(payload, genesis),
         "node_release_manifest": release,
+        "execution_schedule": _normalize_execution_schedule(payload),
+        "replay_floor": _normalize_replay_floor(payload),
     }
 
 
