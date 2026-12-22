@@ -119,3 +119,14 @@ def test_archive_includes_only_manifest_catalog(tmp_path):
             tar.extractfile("shared-operator-bundle/networks/shared/privacy/artifacts.json").read()
             == b"{}"
         )
+
+
+@pytest.mark.parametrize("name", ["../../outside", "/outside", "..", "a/b", "a b"])
+def test_network_name_cannot_leave_the_bundle(tmp_path, name):
+    create_network(tmp_path)
+    path = tmp_path / "networks/shared/manifest.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "name": name}))
+
+    with pytest.raises(ValueError, match="network manifest name"):
+        package(tmp_path, "--output", "out/bundle", "--force")
+    assert not (tmp_path / "out").exists()

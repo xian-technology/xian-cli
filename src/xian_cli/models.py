@@ -294,6 +294,14 @@ def _normalize_privacy_submission_policy(
     }
 
 
+def _require_network_name(payload: dict) -> str:
+    # The name becomes a directory in every operator bundle.
+    name = _require_str(payload, "name")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+        raise ValueError(f"network manifest name must be a plain directory name: {name}")
+    return name
+
+
 def _require_schema_version(payload: dict) -> int:
     schema_version = payload.get("schema_version")
     if type(schema_version) is not int or schema_version != SCHEMA_VERSION:
@@ -392,7 +400,7 @@ def normalize_network_manifest(payload: dict) -> dict:
 
     return {
         "schema_version": _require_schema_version(payload),
-        "name": _require_str(payload, "name"),
+        "name": _require_network_name(payload),
         "chain_id": _require_str(payload, "chain_id"),
         "genesis": (genesis := _normalize_genesis(payload)),
         "genesis_sha256": _require_optional_sha256(payload, "genesis_sha256"),
