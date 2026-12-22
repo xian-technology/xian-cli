@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import stat
 import sys
 from pathlib import Path
@@ -60,16 +61,24 @@ def validate_secret_output(path: Path, *, force: bool = False) -> None:
 
 
 def secure_write_text(path: Path, content: str, *, force: bool = False) -> None:
+    """Write a whole secret file or none. A failed overwrite keeps the old secret."""
     validate_secret_output(path, force=force)
     _ensure_private_parent(path)
-    flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    fd = os.open(path, flags, SECRET_FILE_MODE)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(content)
-    if os.name != "nt":
-        path.chmod(SECRET_FILE_MODE)
+    target = path.with_name(f".{path.name}.{secrets.token_hex(8)}") if force else path
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(target, flags, SECRET_FILE_MODE)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if os.name != "nt":
+            target.chmod(SECRET_FILE_MODE)
+        if force:
+            os.replace(target, path)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
 def read_secret_text(path: Path) -> str:

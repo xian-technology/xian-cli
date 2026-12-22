@@ -180,3 +180,43 @@ def test_validator_refuses_unsafe_overwrite(tmp_path, kind):
     with pytest.raises(PermissionError):
         main([*_generate_args(tmp_path), "--force"])
     assert key.is_symlink() if kind == "symlink" else key.read_text() == "unchanged"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs POSIX file size limits")
+def test_failed_key_replacement_keeps_the_old_key(tmp_path):
+    """A full disk (here: a file size limit) must not cost the operator the current key."""
+    import resource
+
+    command = ["keys", "validator", "generate", "--out-dir", str(tmp_path)]
+    assert main(command) == 0
+    key = tmp_path / "validator.key"
+    before = key.read_text()
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10, hard))
+    try:
+        with pytest.raises(OSError):
+            main([*command, "--force"])
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+    assert key.read_text() == before
+    assert list(tmp_path.iterdir()) == [key]
+    assert main([*command, "--force"]) == 0
+    assert key.read_text() != before
+    assert list(tmp_path.iterdir()) == [key]
+    assert stat.S_IMODE(key.stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs POSIX file size limits")
+def test_failed_key_generation_can_be_repeated(tmp_path):
+    import resource
+
+    command = ["keys", "validator", "generate", "--out-dir", str(tmp_path)]
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (10, hard))
+    try:
+        with pytest.raises(OSError):
+            main(command)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+    assert list(tmp_path.iterdir()) == []
+    assert main(command) == 0
