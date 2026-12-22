@@ -99,7 +99,8 @@ def register_client_commands(subparsers: argparse._SubParsersAction) -> None:
     )
     wallet_generate_parser.add_argument(
         "--private-key-out",
-        help="write the private key hex to a file",
+        required=True,
+        help="new file for the private key hex; the key is never printed",
     )
     wallet_generate_parser.set_defaults(handler=handlers.handle_wallet_generate)
 

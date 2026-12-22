@@ -275,15 +275,18 @@ class ClientCommandTests(unittest.TestCase):
                 flag_name="--kwargs-json",
             )
 
-    def test_client_wallet_generate_hides_private_key_by_default(self) -> None:
-        stdout = io.StringIO()
-        with redirect_stdout(stdout):
-            exit_code = main(["client", "wallet", "generate"])
+    def test_client_wallet_generate_refuses_to_discard_the_private_key(self) -> None:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as refused,
+        ):
+            main(["client", "wallet", "generate"])
 
-        self.assertEqual(exit_code, 0)
-        payload = json.loads(stdout.getvalue())
-        self.assertEqual(payload["address"], payload["public_key"])
-        self.assertNotIn("private_key", payload)
+        self.assertEqual(refused.exception.code, 2)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("--private-key-out", stderr.getvalue())
 
     def test_client_wallet_generate_can_write_private_key(
         self,

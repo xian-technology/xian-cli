@@ -125,17 +125,15 @@ def _submission_kwargs(args: argparse.Namespace) -> dict[str, Any]:
 
 def handle_wallet_generate(args: argparse.Namespace) -> int:
     wallet = Wallet()
-    if args.private_key_out is not None:
-        out_path = Path(args.private_key_out)
-        secure_write_text(out_path, wallet.private_key + "\n")
-
-    payload: dict[str, Any] = {
-        "address": wallet.public_key,
-        "public_key": wallet.public_key,
-    }
-    if args.private_key_out is not None:
-        payload["private_key_path"] = str(Path(args.private_key_out).resolve())
-    emit_json(payload)
+    out_path = Path(args.private_key_out)
+    secure_write_text(out_path, wallet.private_key + "\n")
+    emit_json(
+        {
+            "address": wallet.public_key,
+            "public_key": wallet.public_key,
+            "private_key_path": str(out_path.resolve()),
+        }
+    )
     return 0
 
 
