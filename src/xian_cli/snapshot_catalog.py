@@ -6,9 +6,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 
 def digest(value: str) -> str:
@@ -58,6 +58,19 @@ def _exclusive(directory):
         yield fd
     finally:
         os.close(fd)
+
+
+@contextmanager
+def _stage(directory):
+    # One name, used only under the lock: what is there now belongs to a killed run.
+    stage = directory / ".staging"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir(mode=0o700)
+    try:
+        yield stage
+    finally:
+        shutil.rmtree(stage)
 
 
 def _filename(report):
@@ -130,8 +143,7 @@ def _commit(fd, stage, index, retained, expired):
 
 def publish(directory, keep, export, drill):
     """Run one scheduler tick. Never remove files discovered by scanning a directory."""
-    with _exclusive(directory) as fd, TemporaryDirectory(dir=directory) as work:
-        stage = Path(work)
+    with _exclusive(directory) as fd, _stage(directory) as stage:
         source = stage / "snapshot.bin"
         report = export(source)
         index = directory / "index.json"

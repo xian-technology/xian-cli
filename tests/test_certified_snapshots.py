@@ -3,6 +3,7 @@
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -184,6 +185,23 @@ def test_publish_is_idempotent_and_prunes_only_verified_previous_files(node, cap
     assert not original.exists()
     assert other.read_bytes() == b"keep"
     assert Path(new["archive"]).read_bytes() == b"11"
+
+
+def test_publish_reclaims_the_copy_a_killed_publication_left(node, capsys):
+    killed = subprocess.call(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys, pathlib; from xian_cli.snapshot_catalog import publish;"
+            "publish(pathlib.Path(sys.argv[1]), 2,"
+            " lambda path: (path.write_bytes(b'half a snapshot'), os._exit(9)), None)",
+            str(node.catalog),
+        ]
+    )
+    assert killed == 9
+    assert [path.read_bytes() for path in node.catalog.rglob("*.bin")] == [b"half a snapshot"]
+    archive = Path(_invoke(capsys, node.publish)["archive"])
+    assert {path.name for path in node.catalog.iterdir()} == {"index.json", archive.name}
 
 
 def test_failed_drill_and_other_domains_leave_last_good_generation_intact(node, capsys):
