@@ -121,6 +121,32 @@ def test_archive_includes_only_manifest_catalog(tmp_path):
         )
 
 
+def test_bundle_does_not_tell_who_packaged_it_or_where(tmp_path):
+    create_network(tmp_path)
+    result = package(tmp_path, "--archive")
+
+    with tarfile.open(result["archive_path"]) as tar:
+        entries = tar.getmembers()
+        texts = [tar.extractfile(entry).read() for entry in entries]
+    assert {(entry.uid, entry.gid, entry.uname, entry.gname) for entry in entries} == {
+        (0, 0, "", "")
+    }
+    assert not any(str(tmp_path).encode() in text for text in texts)
+
+
+def test_bundle_refuses_a_catalog_that_differs_from_its_manifest(tmp_path):
+    create_network(tmp_path)
+    folder = tmp_path / "networks/shared"
+    (folder / "artifacts.json").write_bytes(b"{}")
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["privacy_artifact_catalog"] = {"path": "artifacts.json", "sha256": "0" * 64}
+    path.write_text(json.dumps(manifest))
+
+    with pytest.raises(ValueError, match="artifacts.json sha256 mismatch"):
+        package(tmp_path)
+
+
 @pytest.mark.parametrize("name", ["../../outside", "/outside", "..", "a/b", "a b"])
 def test_network_name_cannot_leave_the_bundle(tmp_path, name):
     create_network(tmp_path)

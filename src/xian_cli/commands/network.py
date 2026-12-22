@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import shlex
-import shutil
 import tarfile
 from pathlib import Path
 from urllib.parse import urlparse
@@ -60,6 +59,7 @@ def _copy_optional_network_asset(
     manifest_path: Path,
     bundle_dir: Path,
     ref: str,
+    sha256: str,
     force: bool,
 ) -> None:
     source_path = _resolve_path(
@@ -69,11 +69,14 @@ def _copy_optional_network_asset(
     )
     if source_path is None or not source_path.exists():
         raise FileNotFoundError(f"network asset not found: {ref}")
+    content = source_path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != sha256:
+        raise ValueError(f"{ref} sha256 mismatch: the manifest pins {sha256}")
     target_path = bundle_dir / _safe_bundle_relative_path(ref)
     target_path.parent.mkdir(parents=True, exist_ok=True)
     if target_path.exists() and not force:
         raise FileExistsError(f"{target_path} already exists; pass --force to overwrite")
-    shutil.copyfile(source_path, target_path)
+    target_path.write_bytes(content)
 
 
 def _operator_bundle_output_dir(
@@ -142,9 +145,16 @@ def _copy_operator_privacy_catalog(
         manifest_path=manifest_path,
         bundle_dir=output_dir,
         ref=str(privacy_catalog["path"]),
+        sha256=privacy_catalog["sha256"],
         force=force,
     )
     return str(privacy_catalog["path"])
+
+
+def _without_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+    entry.uid = entry.gid = 0
+    entry.uname = entry.gname = ""
+    return entry
 
 
 def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool) -> str:
@@ -152,7 +162,12 @@ def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool)
     try:
         with tarfile.open(candidate, mode="w:gz" if force else "x:gz") as archive:
             for name in files:
-                archive.add(output_dir / name, arcname=f"{output_dir.name}/{name}", recursive=False)
+                archive.add(
+                    output_dir / name,
+                    arcname=f"{output_dir.name}/{name}",
+                    recursive=False,
+                    filter=_without_owner,
+                )
     except FileExistsError:
         raise FileExistsError(f"{candidate} already exists; pass --force to overwrite") from None
     return str(candidate)
@@ -240,7 +255,6 @@ def network_package_operator_bundle(args: argparse.Namespace) -> int:
             "schema_version": 1,
             "network": network["name"],
             "chain_id": network["chain_id"],
-            "source_manifest": str(manifest_path),
             "source_genesis": genesis_ref,
             "genesis_sha256": genesis_sha256,
             "files": files,
