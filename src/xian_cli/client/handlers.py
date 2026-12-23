@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -279,10 +280,23 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
     return _emit_submission(result)
 
 
+def _require_recipient(client: Any, recipient: str) -> None:
+    """Accept an account address or a deployed contract; tokens sent elsewhere are lost."""
+    if re.fullmatch(r"[0-9a-f]{64}", recipient):
+        return
+    if re.fullmatch(r"[a-z][a-z0-9_]*", recipient) and client.get_contract_source(recipient):
+        return
+    raise ValueError(
+        f"invalid recipient {recipient!r}: expected 64 lowercase hex characters "
+        "or the name of a deployed contract"
+    )
+
+
 def handle_tx_transfer(args: argparse.Namespace) -> int:
     amount = _parse_fixed(args.amount)
     wallet = _build_wallet(args)
     with _make_client(args, wallet=wallet) as client:
+        _require_recipient(client, args.to)
         result = client.send_tx(
             contract=args.token,
             function="transfer",

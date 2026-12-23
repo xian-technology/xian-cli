@@ -172,6 +172,10 @@ uv run xian client tx transfer \
   <recipient> 1.25
 ```
 
+`tx transfer` sends to an account address (64 lowercase hex characters) or a
+deployed contract. It refuses any other recipient, since tokens sent to a
+mistyped name are lost.
+
 Transaction JSON reports the observed CheckTx response in `admission` as
 `accepted`, `rejected`, or `unknown`. Use `finalized` and `receipt.success`
 to check execution. Transaction commands exit with status 1 for a refused

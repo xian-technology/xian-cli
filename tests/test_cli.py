@@ -64,6 +64,9 @@ def _manifest_payload(
     return payload
 
 
+RECIPIENT = "ab" * 32
+
+
 class _FakeContextClient:
     def __init__(self, **responses):
         self.responses = responses
@@ -104,6 +107,10 @@ class _FakeContextClient:
 
     def simulate(self, contract: str, function: str, kwargs: dict):
         return self.responses["simulate"]
+
+    def get_contract_source(self, contract: str):
+        # The node reads the first path segment, so it would also find "con_deployed/x".
+        return "source" if contract.split("/")[0] == "con_deployed" else None
 
     def send_tx(self, **kwargs):
         self.send_tx_calls.append(kwargs)
@@ -758,7 +765,7 @@ class ClientCommandTests(unittest.TestCase):
         for name, result, expected in cases:
             for command in (
                 ["send", "currency", "approve", "--kwargs-json", '{"to":"bob","amount":7}'],
-                ["transfer", "bob", "1"],
+                ["transfer", RECIPIENT, "1"],
             ):
                 fake_client = _FakeContextClient(send_tx=result)
                 stdout = io.StringIO()
@@ -892,7 +899,7 @@ class ClientCommandTests(unittest.TestCase):
                         "transfer",
                         "--node-url",
                         "http://node.example",
-                        "bob",
+                        RECIPIENT,
                         "1.000000000000000000000000000001",
                         "--token",
                         "currency",
@@ -908,9 +915,40 @@ class ClientCommandTests(unittest.TestCase):
         call = fake_client.send_tx_calls[0]
         self.assertEqual(call["contract"], "currency")
         self.assertEqual(call["function"], "transfer")
-        self.assertEqual(call["kwargs"]["to"], "bob")
+        self.assertEqual(call["kwargs"]["to"], RECIPIENT)
         self.assertEqual(str(call["kwargs"]["amount"]), "1.000000000000000000000000000001")
         self.assertEqual(call["nonce"], 42)
+
+    def test_client_tx_transfer_accepts_only_an_address_or_a_deployed_contract(self) -> None:
+        def transfer(recipient: str) -> _FakeContextClient:
+            client = _FakeContextClient(send_tx={"submitted": True, "admission": "accepted"})
+            with (
+                patch("xian_cli.client.handlers._make_client", return_value=client),
+                patch("xian_cli.client.handlers._build_wallet", return_value=object()),
+                redirect_stdout(io.StringIO()),
+            ):
+                try:
+                    main(["client", "tx", "transfer", "--node-url", "http://n", recipient, "1"])
+                except ValueError as error:
+                    self.assertIn("invalid recipient", str(error))
+            return client
+
+        for recipient in (RECIPIENT, "con_deployed"):
+            with self.subTest(recipient=recipient):
+                (call,) = transfer(recipient).send_tx_calls
+                self.assertEqual(call["kwargs"]["to"], recipient)
+        for recipient in (
+            "bob",
+            "con_missing",
+            RECIPIENT[:-1],
+            RECIPIENT.upper(),
+            "0x" + RECIPIENT,
+            RECIPIENT + "\n",
+            "con_deployed/x",
+            "",
+        ):
+            with self.subTest(recipient=recipient):
+                self.assertEqual(transfer(recipient).send_tx_calls, [])
 
     def test_client_tx_transfer_uses_private_key_env(self) -> None:
         account = Ed25519Account.generate()
@@ -944,7 +982,7 @@ class ClientCommandTests(unittest.TestCase):
                         "transfer",
                         "--private-key-env",
                         "XIAN_PRIVATE_KEY",
-                        "bob",
+                        RECIPIENT,
                         "2",
                     ]
                 )
@@ -1009,7 +1047,7 @@ class ClientCommandTests(unittest.TestCase):
     def test_console_main_preserves_transaction_identity_on_receipt_timeout(self) -> None:
         tx_hash = "A" * 64
         stderr = io.StringIO()
-        argv = ["xian", "client", "tx", "transfer", "bob", "1", "--wait-for-tx"]
+        argv = ["xian", "client", "tx", "transfer", RECIPIENT, "1", "--wait-for-tx"]
         timeout = TxTimeoutError("Timed out waiting for transaction", details={"tx_hash": tx_hash})
         fake_client = _FakeContextClient()
         with (
