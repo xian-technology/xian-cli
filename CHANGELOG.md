@@ -1,0 +1,23 @@
+# Changelog
+
+The headings set the next version, see the
+[changelog rules](https://github.com/xian-technology/xian-meta/blob/main/docs/REPO_CONVENTIONS.md#changelog).
+Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/releases).
+
+## Unreleased
+
+### Breaking
+
+- `xian client wallet generate` requires `--private-key-out`. Without it the
+  key was thrown away and the address was useless.
+
+### Fixed
+
+- `xian client tx transfer` refuses a recipient that is neither an address nor
+  a deployed contract.
+- Replacing a validator key keeps the old one until the new file is complete.
+- The name in a network manifest can't place files outside the operator
+  bundle.
+- Operator bundles no longer contain the local path and login name of the
+  person who packed them, and a wrong privacy catalog is noticed when packing.
+- A snapshot publication that was killed no longer leaves a full copy on disk.
