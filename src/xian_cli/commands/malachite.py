@@ -11,6 +11,7 @@ import stat
 import subprocess
 from pathlib import Path
 
+from xian_cli.models import read_json
 from xian_cli.output import emit_json
 from xian_cli.secret_files import assert_private_mode, assert_secret_file_permissions
 
@@ -105,7 +106,7 @@ def _prepare(args: argparse.Namespace) -> int:
         (home / genesis_path).write_bytes(genesis)
 
         _copy_key(args.peer_tls_key, home / "peer-tls.key")
-        peers = json.loads(args.peer_roster.read_text(encoding="utf-8"))
+        peers = read_json(args.peer_roster)
         if not isinstance(peers, list):
             raise ValueError("the peer roster must be a JSON array")
         network_key = home / "network.key"

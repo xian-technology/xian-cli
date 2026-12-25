@@ -12,16 +12,17 @@ MAX_REPLY_BYTES = 4 * 1024 * 1024
 SIGNING_LAG_LIMIT = 10
 
 
-def _endpoint(url: str, path: str) -> str:
-    parts = urlsplit(url)
+def rpc_base_url(url: str) -> str:
+    base = url.strip()
+    parts = urlsplit(base)
     if parts.scheme not in {"http", "https"} or not parts.hostname or parts.query or parts.fragment:
-        raise ValueError("expected an HTTP(S) RPC base URL")
-    return f"{url.rstrip('/')}/{path}"
+        raise ValueError(f"expected an HTTP(S) RPC base URL like http://127.0.0.1:26657, got {url}")
+    return base.rstrip("/")
 
 
 def _rpc(url: str, path: str) -> dict:
     try:
-        with urllib.request.urlopen(_endpoint(url, path), timeout=5) as response:
+        with urllib.request.urlopen(f"{rpc_base_url(url)}/{path}", timeout=5) as response:
             raw = response.read(MAX_REPLY_BYTES + 1)
         if len(raw) > MAX_REPLY_BYTES:
             raise ValueError("RPC reply too large")

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import math
 import shutil
 import stat
 import time
 from pathlib import Path
 
+from xian_cli.models import read_json
+
 
 def _paths(home: Path, postgres: Path | None, spool: Path | None) -> dict[str, Path]:
-    config = json.loads((home / "node.json").read_text())
+    config = read_json(home / "node.json")
     if (
         not isinstance(config, dict)
         or not isinstance(config.get("data_dir"), str)
@@ -126,7 +127,7 @@ def storage_report(
     }
     if previous is not None:
         try:
-            _forecast(report, json.loads(previous.expanduser().read_text()))
+            _forecast(report, read_json(previous.expanduser()))
         except (AttributeError, TypeError, KeyError, ValueError, OverflowError) as exc:
             raise ValueError("invalid or incompatible previous storage report") from exc
     return report

@@ -6,6 +6,7 @@ import inspect
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -149,6 +150,13 @@ class ClientCommandTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaisesRegex(ValueError, "node URL is required"):
                 client_handlers._resolve_node_url(args)
+
+    def test_resolve_node_url_refuses_what_is_no_rpc_base_url(self) -> None:
+        for url in ("x", "localhost:26657", "http://", "ftp://node", "http://node/?a=b"):
+            with self.subTest(url=url):
+                args = argparse.Namespace(node_url=url)
+                with self.assertRaisesRegex(ValueError, "HTTP.*RPC base URL.*" + re.escape(url)):
+                    client_handlers._resolve_node_url(args)
 
     def test_resolve_chain_id_uses_environment(self) -> None:
         args = argparse.Namespace(chain_id=None)

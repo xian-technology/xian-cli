@@ -159,6 +159,17 @@ def test_invalid_roster_discards_native_genesis(tmp_path):
     assert not (tmp_path / "node").exists()
 
 
+@pytest.mark.parametrize("content", [b"", b'[{"peer_id":', b"\xff\xfe\x80"])
+def test_prepare_names_the_roster_file_that_is_no_json(tmp_path, content):
+    arguments = _arguments(tmp_path)
+    roster = tmp_path / "peers.json"
+    roster.write_bytes(content)
+    with pytest.raises(ValueError) as error:
+        main(arguments)
+    assert f"{roster} is not a JSON file" in str(error.value)
+    assert not (tmp_path / "node").exists()
+
+
 def test_prepare_refuses_oversized_key_before_native_validation(tmp_path, monkeypatch):
     arguments = _arguments(tmp_path)
     key = tmp_path / "network.key"

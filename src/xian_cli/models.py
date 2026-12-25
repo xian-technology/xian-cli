@@ -5,6 +5,7 @@ import json
 import re
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.time import Datetime
@@ -452,8 +453,11 @@ def write_json(
     path.write_text(content, encoding="utf-8")
 
 
-def read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+def read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{path} is not a JSON file: {exc}") from exc
 
 
 def read_network_manifest(path: Path) -> dict:

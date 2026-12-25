@@ -6,6 +6,12 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
+### Fixed
+
+- A `--node-url` that is no HTTP(S) address and a JSON file that cannot be read
+  are named in the error. Before, the message was only the wrong text itself or
+  a JSON parser position.
+
 ## 0.6.0 - 2026-12-25
 
 ### Breaking

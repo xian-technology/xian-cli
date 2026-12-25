@@ -1,25 +1,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
+from xian_cli.models import _require_sha256, _require_str, read_json
+
 CONTRACT_BUNDLE_SCHEMA = "xian.contract_bundle.v1"
-
-
-def _require_str(payload: dict[str, Any], key: str) -> str:
-    value = payload.get(key)
-    if not isinstance(value, str) or not value:
-        raise ValueError(f"{key} must be a non-empty string")
-    return value
-
-
-def _require_sha256(payload: dict[str, Any], key: str) -> str:
-    value = _require_str(payload, key).lower()
-    if len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
-        raise ValueError(f"{key} must be a 64-character lowercase hex sha256")
-    return value
 
 
 def _sha256_file(path: Path) -> str:
@@ -43,8 +30,7 @@ def _resolve_bundle_source_path(bundle_path: Path, source_path: str) -> Path:
 
 
 def read_contract_bundle(bundle_path: Path) -> dict[str, Any]:
-    with bundle_path.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
+    payload = read_json(bundle_path)
     if not isinstance(payload, dict):
         raise ValueError("contract bundle must be a JSON object")
     return payload

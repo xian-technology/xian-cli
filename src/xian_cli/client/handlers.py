@@ -15,6 +15,7 @@ from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 
+from xian_cli.node_status import rpc_base_url
 from xian_cli.output import emit_json
 from xian_cli.secret_files import load_secret_from_args, secure_write_text
 
@@ -23,7 +24,7 @@ def _resolve_node_url(args: argparse.Namespace) -> str:
     node_url = getattr(args, "node_url", None) or os.environ.get("XIAN_NODE_URL")
     if not isinstance(node_url, str) or not node_url.strip():
         raise ValueError("node URL is required; pass --node-url or set XIAN_NODE_URL")
-    return node_url.rstrip("/")
+    return rpc_base_url(node_url)
 
 
 def _resolve_chain_id(args: argparse.Namespace) -> str | None:

@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from xian_cli.commands.malachite import _native_node
+from xian_cli.models import read_json
 from xian_cli.output import emit_json
 from xian_cli.snapshot_catalog import digest, positive, publish, validate_report
 
@@ -25,7 +26,7 @@ def _check_destination(home: Path, settings: dict):
 
 
 def _replica(home: Path, *, install: bool = False) -> str:
-    settings = json.loads((home / "node.json").read_bytes())
+    settings = read_json(home / "node.json")
     if not isinstance(settings, dict):
         raise ValueError("invalid node configuration")
     if any(
@@ -34,7 +35,7 @@ def _replica(home: Path, *, install: bool = False) -> str:
         raise ValueError("select a stopped non-signing replica")
     if install:
         _check_destination(home, settings)
-    genesis = json.loads((home / "app/config/genesis.json").read_bytes())
+    genesis = read_json(home / "app/config/genesis.json")
     if not isinstance(genesis, dict) or not genesis.get("chain_id"):
         raise ValueError("missing application genesis chain ID")
     return genesis["chain_id"]
