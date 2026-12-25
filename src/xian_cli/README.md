@@ -17,6 +17,10 @@ behind network manifests and backend integration.
   - `doctor.py`: workspace diagnostics
 - `client/`: automation-oriented wallet/query/transaction commands backed by
   `xian-py`, including source-backed contract submission
+- `node_status.py`: node health from several independent RPC reads
+- `snapshot_catalog.py`: publication of verified snapshots
+- `storage.py`: store growth and free disk space
+- `secret_files.py`: private file modes for keys
 - `models.py`: network manifest validation
 - `config_repo.py`: canonical network manifest resolution
 - `contract_bundles.py`: hash-pinned contract bundle validation helpers
