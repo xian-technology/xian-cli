@@ -22,28 +22,28 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-abci
-          ref: 881fdf2b280acbf81bfc67360760b96bba7bde39
+          ref: 730a46a3c4ebad153b83a31bdcf9c69a8b922622
           path: xian-abci
 
       - name: Check out xian-contracting
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-contracting
-          ref: 5b327b811e5c262f4aee3068bc60b4369255fcb5
+          ref: 46292b9c9d346b49698a01db227677516959a959
           path: xian-contracting
 
       - name: Check out xian-py
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-py
-          ref: d4194fc7aa475b130b1997a91ccd8457bdec5517
+          ref: 8cadf69ef2f8f3966afd981e20c1bf283ba3c330
           path: xian-py
 
       - name: Check out xian-configs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-configs
-          ref: 6739ae8ecc1ca57816392035d0f7205677128946
+          ref: 8b35c519c0623e223a2400b270361adbed745026
           path: xian-configs
 
       - name: Check out xian-stack

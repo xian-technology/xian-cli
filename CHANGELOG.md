@@ -6,6 +6,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-25
+
 ### Breaking
 
 - `xian client wallet generate` requires `--private-key-out`. Without it the
