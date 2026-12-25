@@ -17,6 +17,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 - `xian client tx transfer` refuses a recipient that is neither an address nor
   a deployed contract.
+- When the output of `xian client wallet generate` exists already, the error no
+  longer names `--force`, an option that this command does not have.
 - Replacing a validator key keeps the old one until the new file is complete.
 - The name in a network manifest can't place files outside the operator
   bundle.

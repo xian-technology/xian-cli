@@ -320,6 +320,18 @@ class ClientCommandTests(unittest.TestCase):
             if os.name != "nt":
                 self.assertEqual(oct(out_path.stat().st_mode & 0o777), "0o600")
 
+    def test_client_wallet_generate_keeps_an_existing_key(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_path = Path(tmp_dir) / "wallet.key"
+            out_path.write_text("old", encoding="utf-8")
+            with self.assertRaises(FileExistsError) as refused:
+                main(["client", "wallet", "generate", "--private-key-out", str(out_path)])
+
+            self.assertEqual(
+                str(refused.exception), f"{out_path} already exists; choose another path"
+            )
+            self.assertEqual(out_path.read_text(encoding="utf-8"), "old")
+
     def test_client_query_nonce(self) -> None:
         with patch(
             "xian_cli.client.handlers.tx_api.get_nonce_async",

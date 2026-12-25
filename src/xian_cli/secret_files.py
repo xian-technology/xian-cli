@@ -56,7 +56,7 @@ def validate_secret_output(path: Path, *, force: bool = False) -> None:
     """Check an output before starting a write of one or more secret files."""
     if path.exists() or path.is_symlink():
         if not force:
-            raise FileExistsError(f"{path} already exists; pass --force to overwrite")
+            raise FileExistsError(f"{path} already exists; choose another path")
         assert_secret_file_permissions(path)
 
 
