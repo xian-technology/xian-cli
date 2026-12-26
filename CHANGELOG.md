@@ -6,23 +6,17 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
-### Added
-
-- `xian node status` and `health` show `application_version`, the release of the
-  application, beside that of the node. They differ when only one was updated.
-
-### Fixed
-
-- A `--node-url` that is no HTTP(S) address and a JSON file that cannot be read
-  are named in the error. Before, the message was only the wrong text itself or
-  a JSON parser position.
-
 ## 0.6.0 - 2026-12-25
 
 ### Breaking
 
 - `xian client wallet generate` requires `--private-key-out`. Without it the
   key was thrown away and the address was useless.
+
+### Added
+
+- `xian node status` and `health` show `application_version`, the release of the
+  application, beside that of the node. They differ when only one was updated.
 
 ### Fixed
 
@@ -36,3 +30,6 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 - Operator bundles no longer contain the local path and login name of the
   person who packed them, and a wrong privacy catalog is noticed when packing.
 - A snapshot publication that was killed no longer leaves a full copy on disk.
+- A `--node-url` that is no HTTP(S) address and a JSON file that cannot be read
+  are named in the error. Before, the message was only the wrong text itself or
+  a JSON parser position.
