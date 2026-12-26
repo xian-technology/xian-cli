@@ -38,6 +38,7 @@ def rpc(monkeypatch):
             },
         },
         "/ready": {"height": "101"},
+        "/abci_info": {"response": {"version": "0.14.0", "last_block_height": "100"}},
         "/net_info": {"n_peers": "1", "peers": [{"node_info": {"id": "peer-2"}}]},
         "/abci_query": bds,
     }
@@ -95,6 +96,22 @@ def test_expected_signer_must_be_participating(rpc, field, value, capsys):
     rpc["/status"]["signing"][field] = value
     assert main(["node", "health"]) == 1
     assert not json.loads(capsys.readouterr().out)["healthy"]
+
+
+def test_status_shows_when_only_half_of_a_node_was_updated(rpc, capsys):
+    rpc["/status"]["node_info"]["version"] = "xian-malachite/0.15.0"
+    assert main(["node", "status"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["node_info"]["version"] == "xian-malachite/0.15.0"
+    assert report["application_version"] == "0.14.0"
+
+
+@pytest.mark.parametrize("reply", [None, OSError("down"), {}, {"response": {"version": 1}}])
+def test_an_unknown_application_version_changes_nothing_else(rpc, reply, capsys):
+    rpc["/abci_info"] = reply
+    assert main(["node", "health"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert (report["healthy"], report["application_version"]) == (True, None)
 
 
 def test_replica_never_expected_to_vote_and_bds_is_opt_in(rpc, capsys):

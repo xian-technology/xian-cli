@@ -173,6 +173,14 @@ def _ready(url: str, height: int) -> bool:
         return False
 
 
+def _application_version(url: str) -> str | None:
+    """The release of the application, which is updated apart from the node."""
+    try:
+        return _text(_rpc(url, "abci_info").get("response"), "version")
+    except ValueError:
+        return None
+
+
 def live_report(url: str, chain_id: str | None, require_bds: bool) -> dict:
     issues = []
     height = 0
@@ -196,6 +204,7 @@ def live_report(url: str, chain_id: str | None, require_bds: bool) -> dict:
     bds = _index_report(url, require_bds, height, issues)
     return {
         **{key: status.get(key) for key in ("node_info", "sync_info", "signing", "validator_info")},
+        "application_version": _application_version(url),
         "healthy": not issues,
         "issues": issues,
         "ready": ready,

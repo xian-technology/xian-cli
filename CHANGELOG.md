@@ -6,6 +6,11 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
+### Added
+
+- `xian node status` and `health` show `application_version`, the release of the
+  application, beside that of the node. They differ when only one was updated.
+
 ### Fixed
 
 - A `--node-url` that is no HTTP(S) address and a JSON file that cannot be read
