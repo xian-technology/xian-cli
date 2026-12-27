@@ -150,12 +150,31 @@ def handle_query_nonce(args: argparse.Namespace) -> int:
     return 0
 
 
+def _is_account(client: Any, name: str) -> bool:
+    """Whether the name is an account address or a deployed contract."""
+    if re.fullmatch(r"[0-9a-f]{64}", name):
+        return True
+    return bool(re.fullmatch(r"[a-z][a-z0-9_]*", name) and client.get_contract_source(name))
+
+
+def _unknown_account_hint(client: Any, name: str) -> str | None:
+    """A mistyped address has the balance 0, like every account without tokens."""
+    try:
+        known = _is_account(client, name)
+    except Exception:
+        return None  # the balance is read; a failed lookup says nothing about the name
+    if known:
+        return None
+    return f"{name!r} is neither an address (64 lowercase hex characters) nor a deployed contract"
+
+
 def handle_query_balance(args: argparse.Namespace) -> int:
     with _make_client(args) as client:
         balance = client.get_balance(
             address=args.address,
             contract=args.contract,
         )
+        hint = _unknown_account_hint(client, args.address)
     emit_json(
         {
             "address": args.address,
@@ -163,6 +182,8 @@ def handle_query_balance(args: argparse.Namespace) -> int:
             "balance": balance,
         }
     )
+    if hint:
+        print(f"xian: hint: {hint}", file=sys.stderr)
     return 0
 
 
@@ -232,7 +253,7 @@ def handle_simulate(args: argparse.Namespace) -> int:
     with _make_client(args) as client:
         result = client.simulate(args.contract, args.function, kwargs)
     emit_json(result)
-    return 0
+    return 0 if result.get("status") in (None, 0) else 1
 
 
 @contextmanager
@@ -297,9 +318,7 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
 
 def _require_recipient(client: Any, recipient: str) -> None:
     """Accept an account address or a deployed contract; tokens sent elsewhere are lost."""
-    if re.fullmatch(r"[0-9a-f]{64}", recipient):
-        return
-    if re.fullmatch(r"[a-z][a-z0-9_]*", recipient) and client.get_contract_source(recipient):
+    if _is_account(client, recipient):
         return
     raise ValueError(
         f"invalid recipient {recipient!r}: expected 64 lowercase hex characters "

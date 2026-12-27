@@ -195,6 +195,10 @@ xian client tx transfer \
   <recipient> 1.25
 ```
 
+A simulated call that fails ends with exit code 1, like a failed transaction. The JSON
+says why. `query balance` answers 0 for an unknown account and gives a hint when the
+address cannot be one.
+
 `tx transfer` sends to an account address (64 lowercase hex characters) or a
 deployed contract. It refuses any other recipient, since tokens sent to a
 mistyped name are lost.

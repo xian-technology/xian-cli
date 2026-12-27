@@ -15,7 +15,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from xian_accounts import Ed25519Account
 from xian_py import XianAsync, XianClientConfig
@@ -647,7 +648,7 @@ class ClientCommandTests(unittest.TestCase):
             )
 
     def test_client_simulate_returns_payload(self) -> None:
-        fake_client = _FakeContextClient(simulate={"status_code": 0, "chi_used": 17})
+        fake_client = _FakeContextClient(simulate={"status": 0, "chi_used": 17})
         with patch(
             "xian_cli.client.handlers._make_client",
             return_value=fake_client,
@@ -669,8 +670,55 @@ class ClientCommandTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         payload = json.loads(stdout.getvalue())
-        self.assertEqual(payload["status_code"], 0)
+        self.assertEqual(payload["status"], 0)
         self.assertEqual(payload["chi_used"], 17)
+
+    def _run_client(self, client: Any, *argv: str) -> tuple[int, str, str]:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch("xian_cli.client.handlers._make_client", return_value=client),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            exit_code = main(["client", *argv, "--node-url", "http://node.example"])
+        return exit_code, stdout.getvalue(), stderr.getvalue()
+
+    def test_client_simulate_fails_when_the_call_fails(self) -> None:
+        failed = {"status": 1, "result": "AssertionError('Not enough coins')", "chi_used": 17}
+        for simulation, expected in ((failed, 1), ({**failed, "status": 0}, 0)):
+            with self.subTest(simulation=simulation):
+                exit_code, stdout, stderr = self._run_client(
+                    _FakeContextClient(simulate=simulation), "simulate", "currency", "transfer"
+                )
+                self.assertEqual(exit_code, expected)
+                self.assertEqual(json.loads(stdout), simulation)
+                self.assertEqual(stderr, "")
+
+    def test_client_query_balance_hints_at_an_address_that_cannot_exist(self) -> None:
+        for address, hinted in (
+            (RECIPIENT, False),
+            ("con_deployed", False),
+            (RECIPIENT[:-1], True),
+            (RECIPIENT.upper(), True),
+            ("con_missing", True),
+            ("con_deployed/x", True),
+        ):
+            with self.subTest(address=address):
+                exit_code, stdout, stderr = self._run_client(
+                    _FakeContextClient(balance=0), "query", "balance", address
+                )
+                self.assertEqual(exit_code, 0)
+                self.assertEqual(
+                    json.loads(stdout), {"address": address, "contract": "currency", "balance": 0}
+                )
+                self.assertEqual("deployed contract" in stderr, hinted, stderr)
+                self.assertEqual(repr(address) in stderr, hinted, stderr)
+
+    def test_client_query_balance_answers_when_the_contract_lookup_fails(self) -> None:
+        client = _FakeContextClient(balance=0)
+        client.get_contract_source = Mock(side_effect=RuntimeError("node is busy"))
+        exit_code, stdout, stderr = self._run_client(client, "query", "balance", "con_missing")
+        self.assertEqual((exit_code, json.loads(stdout)["balance"], stderr), (0, 0, ""))
 
     def test_client_tx_send_uses_submission_args(self) -> None:
         fake_client = _FakeContextClient(

@@ -12,9 +12,13 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 - `xian client wallet generate` requires `--private-key-out`. Without it the
   key was thrown away and the address was useless.
+- `xian client simulate` ends with exit code 1 when the simulated call fails. The
+  JSON is the same. A script that expects 0 must allow for it.
 
 ### Added
 
+- `xian client query balance` gives a hint on stderr when the address is neither
+  an address nor a deployed contract. A mistyped one has the balance 0.
 - `xian node status` and `health` show `application_version`, the release of the
   application, beside that of the node. They differ when only one was updated.
 
