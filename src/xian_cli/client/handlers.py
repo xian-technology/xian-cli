@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import json
 import os
 import re
@@ -12,7 +13,8 @@ from pathlib import Path
 from typing import Any
 
 import xian_py.transaction as tx_api
-from xian_py import XianClientConfig
+from xian_py import XianAsync, XianClientConfig
+from xian_py.upgrade import describe, find_listed, old_wallets, upgrade_account
 from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
@@ -139,6 +141,70 @@ def handle_wallet_generate(args: argparse.Namespace) -> int:
         }
     )
     return 0
+
+
+def _old_key(args: argparse.Namespace) -> str:
+    secret = load_secret_from_args(
+        args,
+        env_attr="old_key_env",
+        file_attr="old_key_file",
+        stdin_attr="old_key_stdin",
+        secret_name="old key or recovery phrase",
+        env_flag="--old-key-env",
+        file_flag="--old-key-file",
+        stdin_flag="--old-key-stdin",
+        required=False,
+    )
+    return getpass.getpass("Old private key or recovery phrase: ") if secret is None else secret
+
+
+def _backup_password(args: argparse.Namespace, *, new: bool) -> str:
+    if args.backup_password_env:
+        return os.environ.get(args.backup_password_env, "")
+    password = getpass.getpass("Password for the new keys: ")
+    if new and getpass.getpass("Repeat the password: ") != password:
+        raise ValueError("the passwords differ")
+    return password
+
+
+def _confirm_upgrade(plan: dict[str, str]) -> bool:
+    print(describe(plan), file=sys.stderr)
+    question = "Have you copied the file, and send the upgrade now? [y/N] "
+    print(question, end="", file=sys.stderr, flush=True)
+    return input().strip().lower() in ("y", "yes")
+
+
+def handle_wallet_upgrade(args: argparse.Namespace) -> int:
+    node_url, chain_id = _resolve_node_url(args), _resolve_chain_id(args)
+    if chain_id is None:
+        raise ValueError("chain ID is required; pass --chain-id or set XIAN_CHAIN_ID")
+    if args.old_key_stdin and not args.yes:
+        raise ValueError("--old-key-stdin leaves no input for the question; add --yes")
+    folder = Path(args.out)
+    wallets = old_wallets(_old_key(args))
+    password = _backup_password(args, new=not folder.exists())
+
+    async def run() -> dict[str, Any]:
+        async with XianAsync(node_url, chain_id=chain_id) as client:
+            return await upgrade_account(
+                client,
+                await find_listed(client, wallets, args.address),
+                folder,
+                password,
+                chain_id=chain_id,
+                confirm=None if args.yes else _confirm_upgrade,
+                timeout_seconds=args.timeout_seconds,
+            )
+
+    result = asyncio.run(run())
+    emit_json(result)
+    if result["status"] == "completed":
+        return 0
+    print(
+        "xian: not completed; run the same command again to go on with the keys in this folder",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def handle_query_nonce(args: argparse.Namespace) -> int:

@@ -104,6 +104,35 @@ def register_client_commands(subparsers: argparse._SubParsersAction) -> None:
     )
     wallet_generate_parser.set_defaults(handler=handlers.handle_wallet_generate)
 
+    upgrade_parser = wallet_subparsers.add_parser(
+        "upgrade",
+        help="move an old address to new keys on a network that lists it",
+        description=(
+            "Give an address of the old network new keys. The command saves the encrypted "
+            "keys before it sends anything. Run it again with the same folder if it stopped."
+        ),
+    )
+    _add_connection_args(upgrade_parser)
+    upgrade_parser.add_argument(
+        "--old-key-env", help="environment variable with the old private key or recovery phrase"
+    )
+    upgrade_parser.add_argument(
+        "--old-key-file", help="0600 file with the old private key or recovery phrase"
+    )
+    upgrade_parser.add_argument(
+        "--old-key-stdin", action="store_true", help="read the old key or phrase from stdin"
+    )
+    upgrade_parser.add_argument(
+        "--backup-password-env", help="environment variable with the password for the new keys"
+    )
+    upgrade_parser.add_argument("--out", required=True, help="folder for the new keys; keep it")
+    upgrade_parser.add_argument("--address", help="which old address, if a phrase has several")
+    upgrade_parser.add_argument("--yes", action="store_true", help="send without asking")
+    upgrade_parser.add_argument(
+        "--timeout-seconds", type=float, default=60, help="how long to wait for the commit"
+    )
+    upgrade_parser.set_defaults(handler=handlers.handle_wallet_upgrade)
+
     query_parser = client_subparsers.add_parser("query", help="readonly queries")
     query_subparsers = query_parser.add_subparsers(
         dest="client_query_command",

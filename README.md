@@ -195,6 +195,16 @@ xian client tx transfer \
   <recipient> 1.25
 ```
 
+On a network that lists old addresses, a holder moves one to new keys:
+
+```bash
+xian client wallet upgrade --node-url http://127.0.0.1:26657 --chain-id ID --out my-new-keys
+```
+
+It asks for the old private key or recovery phrase and a new password. The encrypted
+keys are saved and opened again before anything is sent. If the command stops, run it
+again with the same folder: it keeps the keys and never pays twice.
+
 A simulated call that fails ends with exit code 1, like a failed transaction. The JSON
 says why. `query balance` answers 0 for an unknown account and gives a hint when the
 address cannot be one.

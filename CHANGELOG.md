@@ -17,6 +17,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Added
 
+- `xian client wallet upgrade` moves an old address to new keys on a network that
+  lists it. It can be stopped and repeated at any point.
 - `xian client query balance` gives a hint on stderr when the address is neither
   an address nor a deployed contract. A mistyped one has the balance 0.
 - `xian node status` and `health` show `application_version`, the release of the
