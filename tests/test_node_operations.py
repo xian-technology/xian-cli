@@ -220,6 +220,25 @@ def test_storage_forecast_counts_each_device_once_skips_symlinks(tmp_path, capsy
     assert json.loads(capsys.readouterr().out)["filesystems"][0]["seconds_to_full"] is None
 
 
+def test_storage_of_a_running_node_skips_files_that_vanish(tmp_path, capsys, monkeypatch):
+    args = _storage(tmp_path)
+    spool = tmp_path / "app/xian/bds-spool"
+    (spool / "old").mkdir()
+    listing = Path.walk
+
+    def follower_removes_indexed_blocks(path, **options):
+        for root, dirs, files in listing(path, **options):
+            if path == spool and root == spool:
+                (spool / "old").rmdir()
+                (spool / "1.json.tmp").unlink()
+            yield root, dirs, files
+
+    (spool / "1.json.tmp").write_bytes(b"x" * 100)
+    monkeypatch.setattr(Path, "walk", follower_removes_indexed_blocks)
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["stores"]["bds_spool"]["bytes"] == 8192
+
+
 def test_storage_rejects_overlap_and_mismatched_history(tmp_path, capsys):
     args = _storage(tmp_path)
     with pytest.raises(ValueError, match="overlap"):

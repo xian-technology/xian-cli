@@ -20,6 +20,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- `xian node storage` works while the node and its database run. It stopped with
+  "No such file or directory" when they removed a file at that moment.
 - `xian client tx transfer` refuses a recipient that is neither an address nor
   a deployed contract.
 - When the output of `xian client wallet generate` exists already, the error no

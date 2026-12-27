@@ -34,13 +34,18 @@ def _paths(home: Path, postgres: Path | None, spool: Path | None) -> dict[str, P
 
 
 def _size(path: Path, device: int) -> int:
+    # A running node and its database remove files while this counts them.
     def fail(error: OSError) -> None:
-        raise error
+        if not isinstance(error, FileNotFoundError):
+            raise error
 
     total = 0
     for root, dirs, files in path.walk(on_error=fail):
         for name in dirs + files:
-            meta = (root / name).lstat()
+            try:
+                meta = (root / name).lstat()
+            except FileNotFoundError:
+                continue
             if meta.st_dev != device:
                 raise ValueError(f"multiple filesystems under {path}, measure them separately")
             if stat.S_ISREG(meta.st_mode):
