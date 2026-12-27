@@ -114,7 +114,8 @@ Before preparing a home, confirm the genesis SHA-256 through a separate
 trusted channel. The bundle records `{network["genesis_sha256"]}` for
 `{network_dir}/genesis.json`.
 
-Generate a separate peer key with `xian-malachite peer-keygen --output ./peer-tls.key`.
+Generate the networking key with `xian-malachite keygen --output ./network.key`
+and a separate peer key with `xian-malachite peer-keygen --output ./peer-tls.key`.
 Prepare `peer-roster.json` as a JSON array of remote peers with independently
 verified `peer_id`, `pin` and optional `relay` address.
 
