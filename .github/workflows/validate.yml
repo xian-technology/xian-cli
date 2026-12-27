@@ -22,35 +22,35 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-abci
-          ref: 29df1c55beb47c0ddb99c050dfed363411462e26
+          ref: 7fc46bece07b56785d488d99d7f5d8c6fb433189
           path: xian-abci
 
       - name: Check out xian-contracting
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-contracting
-          ref: 4198afbfbeeee0a79d95ac2abf60728aef080cb1
+          ref: 2afc8fb86e8d731e6b9f41fdb27116b7b552f142
           path: xian-contracting
 
       - name: Check out xian-py
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-py
-          ref: b474bc78ca104ab0426a18a4b36c4adc63403b3e
+          ref: 207e5e5da67bfc33dbc1ba9c53107dd6852fdd91
           path: xian-py
 
       - name: Check out xian-configs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-configs
-          ref: 338b0b3e173bb9500772214fbf21a7906df1b3d4
+          ref: f2fe40adba507e6217780c2cf1907b9974a834b0
           path: xian-configs
 
       - name: Check out xian-stack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-stack
-          ref: eb2c735928cfaeb2febddb49f1e9ff0ed050b47a
+          ref: 07fe69dded7f05141a93435e4257c5ea3143c006
           path: xian-stack
 
       - name: Use matching dependency branches when available
