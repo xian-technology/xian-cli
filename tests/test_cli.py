@@ -15,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from xian_accounts import Ed25519Account
 from xian_py import XianAsync, XianClientConfig
@@ -127,6 +127,14 @@ class _FakeContextClient:
             }
         )
         return self.responses["submit_contract"]
+
+
+def _write_source(test: unittest.TestCase) -> str:
+    directory = tempfile.TemporaryDirectory()
+    test.addCleanup(directory.cleanup)
+    path = Path(directory.name) / "con_token.s.py"
+    path.write_text("@export\ndef ping():\n    return 1\n", encoding="utf-8")
+    return str(path)
 
 
 class ClientCommandTests(unittest.TestCase):
@@ -800,6 +808,34 @@ class ClientCommandTests(unittest.TestCase):
                     )
                     self.assertEqual(exit_code, expected)
                     self.assertEqual(json.loads(stdout.getvalue()), result)
+
+    def test_an_interrupted_submission_warns_that_it_may_have_been_sent(self) -> None:
+        source = _write_source(self)
+        interrupt = MagicMock(side_effect=KeyboardInterrupt)
+        fake_client = _FakeContextClient()
+        fake_client.send_tx = fake_client.submit_contract = interrupt
+        for command in (
+            ["send", "currency", "approve", "--kwargs-json", "{}"],
+            ["transfer", RECIPIENT, "1"],
+            ["submit-source", source],
+        ):
+            stderr = io.StringIO()
+            argv = ["xian", "client", "tx", command[0], "--node-url", "http://n", *command[1:]]
+            with (
+                self.subTest(command=command[0]),
+                patch("xian_cli.client.handlers._make_client", return_value=fake_client),
+                patch("xian_cli.client.handlers._build_wallet", return_value=object()),
+                patch("sys.argv", argv),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(main(), 130)
+                self.assertIn("may have been sent", stderr.getvalue())
+
+    def test_client_tx_transfer_names_the_amount_it_cannot_read(self) -> None:
+        for amount in ("1,5", "1.000,50", "", "NaN", "0." + "0" * 30 + "1"):
+            with self.subTest(amount=amount), self.assertRaises(ValueError) as error:
+                main(["client", "tx", "transfer", "--node-url", "http://n", RECIPIENT, amount])
+            self.assertIn(f"invalid amount {amount!r}", str(error.exception))
 
     def test_client_tx_rejects_removed_chi_headroom_flags(self) -> None:
         for flag, value in (("--chi-margin", "0.5"), ("--min-chi-headroom", "100")):

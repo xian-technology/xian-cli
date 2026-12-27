@@ -6,6 +6,8 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -233,6 +235,18 @@ def handle_simulate(args: argparse.Namespace) -> int:
     return 0
 
 
+@contextmanager
+def _submission_client(args: argparse.Namespace, wallet: Wallet) -> Iterator[Xian]:
+    """A client for one submission. Ctrl-C cannot call back what was already broadcast."""
+    try:
+        with _make_client(args, wallet=wallet) as client:
+            yield client
+    except KeyboardInterrupt as exc:
+        raise KeyboardInterrupt(
+            "the transaction may have been sent already, check the account before you repeat it"
+        ) from exc
+
+
 def _emit_submission(result: Any) -> int:
     """Print the submission and report refusal, failed execution, or an incomplete commit."""
     outcome = emit_json(result)
@@ -247,7 +261,7 @@ def _emit_submission(result: Any) -> int:
 def handle_tx_send(args: argparse.Namespace) -> int:
     kwargs = _parse_json_object(args.kwargs_json, flag_name="--kwargs-json")
     wallet = _build_wallet(args)
-    with _make_client(args, wallet=wallet) as client:
+    with _submission_client(args, wallet) as client:
         result = client.send_tx(
             contract=args.contract,
             function=args.function,
@@ -271,7 +285,7 @@ def handle_tx_submit_source(args: argparse.Namespace) -> int:
     name = name.strip()
 
     wallet = _build_wallet(args)
-    with _make_client(args, wallet=wallet) as client:
+    with _submission_client(args, wallet) as client:
         result = client.submit_contract(
             name,
             code,
@@ -294,9 +308,14 @@ def _require_recipient(client: Any, recipient: str) -> None:
 
 
 def handle_tx_transfer(args: argparse.Namespace) -> int:
-    amount = _parse_fixed(args.amount)
+    try:
+        amount = _parse_fixed(args.amount)
+    except ValueError as exc:
+        raise ValueError(
+            f"invalid amount {args.amount!r}: {exc}, write decimals with a point (1.5)"
+        ) from exc
     wallet = _build_wallet(args)
-    with _make_client(args, wallet=wallet) as client:
+    with _submission_client(args, wallet) as client:
         _require_recipient(client, args.to)
         result = client.send_tx(
             contract=args.token,

@@ -28,10 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = parser.parse_args(argv)
         return args.handler(args)
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as exc:
         if _should_raise_cli_errors(argv):
             raise
-        print("xian: interrupted", file=sys.stderr)
+        print(": ".join(["xian: interrupted", *exc.args]), file=sys.stderr)
         return 130
     except (
         DecimalOverflowError,
