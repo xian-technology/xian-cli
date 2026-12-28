@@ -1,9 +1,10 @@
 """`xian client wallet upgrade` around the SDK: inputs, question, output and exit code."""
 
+import io
 import json
 
 import pytest
-from xian_py.upgrade import UpgradeError
+from xian_py.upgrade import MASTER, UpgradeError
 from xian_py.wallet import Wallet
 
 from xian_cli.cli import main
@@ -90,6 +91,17 @@ def test_a_new_password_is_typed_twice(upgrade, monkeypatch):
     monkeypatch.setattr("getpass.getpass", lambda _prompt: next(typed))
     with pytest.raises(ValueError, match="differ"):
         upgrade("--yes", "--backup-password-env", "")
-    # The keys exist, so the password is only checked against them.
+    # An empty folder has no keys yet, so a typo would still lock the account for good.
     upgrade.folder.mkdir()
+    typed = iter([PASSWORD, PASSWORD + "x", PASSWORD])
+    with pytest.raises(ValueError, match="differ"):
+        upgrade("--yes", "--backup-password-env", "")
+    # The keys exist, so the password is only checked against them.
+    (upgrade.folder / MASTER).touch()
     assert upgrade("--yes", "--backup-password-env", "") == 0
+
+
+def test_a_question_without_a_terminal_ends_with_an_error(upgrade, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO())
+    assert upgrade() == 1
+    assert "add --yes" in capsys.readouterr().err

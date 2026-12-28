@@ -14,7 +14,7 @@ from typing import Any
 
 import xian_py.transaction as tx_api
 from xian_py import XianAsync, XianClientConfig
-from xian_py.upgrade import describe, find_listed, old_wallets, upgrade_account
+from xian_py.upgrade import MASTER, describe, find_listed, old_wallets, upgrade_account
 from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
@@ -171,7 +171,13 @@ def _confirm_upgrade(plan: dict[str, str]) -> bool:
     print(describe(plan), file=sys.stderr)
     question = "Have you copied the file, and send the upgrade now? [y/N] "
     print(question, end="", file=sys.stderr, flush=True)
-    return input().strip().lower() in ("y", "yes")
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        print(
+            "\nxian: nobody can answer here; add --yes to send without a question", file=sys.stderr
+        )
+        return False
 
 
 def handle_wallet_upgrade(args: argparse.Namespace) -> int:
@@ -182,7 +188,7 @@ def handle_wallet_upgrade(args: argparse.Namespace) -> int:
         raise ValueError("--old-key-stdin leaves no input for the question; add --yes")
     folder = Path(args.out)
     wallets = old_wallets(_old_key(args))
-    password = _backup_password(args, new=not folder.exists())
+    password = _backup_password(args, new=not (folder / MASTER).exists())
 
     async def run() -> dict[str, Any]:
         async with XianAsync(node_url, chain_id=chain_id) as client:
