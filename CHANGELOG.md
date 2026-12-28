@@ -6,7 +6,7 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
-## 0.6.0 - 2026-12-25
+## 0.6.0 - 2026-12-28
 
 ### Breaking
 
