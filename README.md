@@ -177,7 +177,10 @@ xian node storage --home ./prepared-node --previous sample.json
 describes the health criteria, local store growth and the pruning procedure.
 Preparation keeps all history by default. Enable rolling retention only with an
 independent archive, and check the release and the archive's coverage before you
-change the configuration or prune manually.
+change the configuration or prune manually. For example, on a signing node
+add `--retention-profile validator --max-history-gb 100 --archive-confirmed`
+to preparation to target 100 decimal GB of block and receipt history.
+The node keeps required evidence even when that exceeds the budget.
 
 [Certified snapshots](https://github.com/xian-technology/xian-cli/blob/main/docs/SNAPSHOTS.md) export, verify, publish and restore a
 checkpoint. `xian recovery validate` rehearses a restore on a disposable replica.

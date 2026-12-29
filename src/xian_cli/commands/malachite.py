@@ -75,19 +75,36 @@ def _identity(binary: str, config: Path) -> dict:
     return public
 
 
+def _pruning_limits(keep: int | None, gb: int | None) -> dict[str, int]:
+    if gb is None and keep is None:
+        raise ValueError("pruning requires --keep-blocks or --max-history-gb")
+    if keep is not None and keep < 2:
+        raise ValueError("--keep-blocks must be at least 2")
+    limits = {"keep_blocks": keep if keep is not None else 2}
+    if gb is not None:
+        if gb < 1 or gb > 18_446_744_073:  # Largest whole decimal GB that fits in u64 bytes.
+            raise ValueError("--max-history-gb must be positive and fit in 64 bits as bytes")
+        limits["max_history_gb"] = gb
+    return limits
+
+
 def _retention(args: argparse.Namespace) -> dict | None:
     if args.retention_profile == "archive":
-        if args.keep_blocks is not None or args.archive_confirmed:
+        if (
+            args.keep_blocks is not None
+            or args.max_history_gb is not None
+            or args.archive_confirmed
+        ):
             raise ValueError("archive retention keeps all history, omit pruning options")
         return None
     validator = args.validator_key is not None or args.remote_signer_public_key is not None
     if validator != (args.retention_profile == "validator"):
         raise ValueError("retention profile must match the configured signer role")
-    if not args.archive_confirmed or args.keep_blocks is None or args.keep_blocks < 2:
-        raise ValueError("pruning requires --archive-confirmed and --keep-blocks of at least 2")
+    if not args.archive_confirmed:
+        raise ValueError("pruning requires --archive-confirmed")
     return {
         "profile": args.retention_profile,
-        "keep_blocks": args.keep_blocks,
+        **_pruning_limits(args.keep_blocks, args.max_history_gb),
         "archive_confirmed": True,
     }
 
@@ -206,6 +223,11 @@ def register_malachite_commands(node_subparsers) -> None:
         choices=("archive", "replica", "validator"),
         default="archive",
         help="keep all history by default",
+    )
+    prepare.add_argument(
+        "--max-history-gb",
+        type=int,
+        help="best-effort budget in decimal GB for block and receipt history (minimum two blocks)",
     )
     prepare.add_argument("--keep-blocks", type=int, help="minimum retained blocks for pruning")
     prepare.add_argument(

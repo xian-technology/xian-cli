@@ -283,6 +283,9 @@ def test_explicit_replica_retention_is_written_and_checked(tmp_path, monkeypatch
     monkeypatch.setattr(malachite, "_identity", lambda *args: {})
     for flags in (
         ["--keep-blocks", "500"],
+        ["--max-history-gb", "5"],
+        ["--retention-profile", "replica", "--max-history-gb", "5"],
+        ["--retention-profile", "replica", "--archive-confirmed"],
         ["--retention-profile", "replica", "--keep-blocks", "500"],
         ["--retention-profile", "validator", "--keep-blocks", "500", "--archive-confirmed"],
         ["--retention-profile", "replica", "--keep-blocks", "1", "--archive-confirmed"],
@@ -301,3 +304,43 @@ def test_explicit_replica_retention_is_written_and_checked(tmp_path, monkeypatch
         "keep_blocks": 500,
         "archive_confirmed": True,
     }
+
+
+@pytest.mark.parametrize(("keep", "gb"), [(None, 80), (2, 1), (500, 18_446_744_073)])
+def test_prepare_validator_history_budget(tmp_path, monkeypatch, keep, gb):
+    args = _arguments(tmp_path) + [
+        "--remote-signer-public-key",
+        "ab" * 32,
+        "--retention-profile",
+        "validator",
+        "--archive-confirmed",
+        "--max-history-gb",
+        str(gb),
+    ]
+    monkeypatch.setattr(malachite, "_native_node", lambda *args: "")
+    monkeypatch.setattr(malachite, "_identity", lambda *args: {})
+    if keep is not None:
+        args.extend(["--keep-blocks", str(keep)])
+    assert main(args) == 0
+    assert json.loads((tmp_path / "node/node.json").read_text())["retention"] == {
+        "profile": "validator",
+        "keep_blocks": keep or 2,
+        "max_history_gb": gb,
+        "archive_confirmed": True,
+    }
+
+
+@pytest.mark.parametrize("gb", ["0", "-1", "18446744074"])
+def test_prepare_rejects_invalid_history_budget_before_creating_home(tmp_path, gb):
+    with pytest.raises(ValueError, match="max-history-gb"):
+        main(
+            _arguments(tmp_path)
+            + [
+                "--retention-profile",
+                "replica",
+                "--archive-confirmed",
+                "--max-history-gb",
+                gb,
+            ]
+        )
+    assert not (tmp_path / "node").exists()

@@ -6,6 +6,11 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
+### Added
+
+- `xian node malachite prepare --max-history-gb` sets a best-effort budget
+  for block and receipt history on validators and replicas.
+
 ## 0.6.0 - 2026-12-28
 
 ### Breaking

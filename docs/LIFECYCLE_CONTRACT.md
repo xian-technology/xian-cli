@@ -132,6 +132,14 @@ N must be at least two. Confirm an independent archive serves historical
 blocks and receipts before opting in. The node respects evidence policy
 and the BDS checkpoint and may retain more blocks than requested.
 
+To prune only when the encoded blocks and receipts exceed a budget, use
+`--retention-profile validator --max-history-gb 100 --archive-confirmed`
+with a signer. Use `replica` on unsigned nodes. The budget takes positive
+whole decimal GB. Add `--keep-blocks N` to protect at least N recent blocks
+(default two with a budget). Indexes, live state, logs and database overhead
+need separate disk space. Online pruning reuses space inside the database.
+Monitor free space even when a budget is set.
+
 `xian node inspect --home PATH` checks the stopped consensus store against
 the configured genesis and reports its committed checkpoint, pending work
 and retained history. Manual pruning is restricted to stopped, non-signing
