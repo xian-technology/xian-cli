@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from xian_cli.cli import main
+from xian_cli.commands.network import _archive_operator_bundle
 
 CONFIGS_DIR = Path(__file__).resolve().parents[2] / "xian-configs"
 BUNDLE_FILES = [
@@ -79,6 +80,48 @@ def test_archive_holds_the_bundle_and_is_not_overwritten_without_force(tmp_path)
     with pytest.raises(FileExistsError, match="pass --force to overwrite"):
         package(tmp_path, "--archive")
     assert package(tmp_path, "--archive", "--force")["archive_path"] == str(archive)
+
+
+@pytest.mark.parametrize("replacing", [False, True])
+def test_interrupted_archive_never_publishes_partial_operator_files(
+    tmp_path, monkeypatch, replacing
+):
+    create_network(tmp_path)
+    archive = tmp_path / "dist" / "shared-operator-bundle.tar.gz"
+    if replacing:
+        package(tmp_path, "--archive")
+        previous = archive.read_bytes()
+
+    def interrupt(*args, **kwargs):
+        raise OSError("storage full")
+
+    monkeypatch.setattr(tarfile.TarFile, "add", interrupt)
+    with pytest.raises(OSError, match="storage full"):
+        package(tmp_path, "--archive", *(["--force"] if replacing else []))
+    if replacing:
+        assert archive.read_bytes() == previous
+    else:
+        assert not archive.exists()
+
+
+def test_archive_without_an_unpacked_folder_still_requires_force(tmp_path):
+    create_network(tmp_path)
+    archive = tmp_path / "dist" / "shared-operator-bundle.tar.gz"
+    archive.parent.mkdir()
+    archive.write_bytes(b"previous archive")
+    with pytest.raises(FileExistsError, match="pass --force"):
+        package(tmp_path, "--archive")
+    assert archive.read_bytes() == b"previous archive"
+
+
+def test_archiving_an_explicit_directory_entry_does_not_collect_participant_files(tmp_path):
+    bundle = tmp_path / "bundle"
+    network = bundle / "networks" / "shared"
+    network.mkdir(parents=True)
+    (network / "validator.key").write_text("private fixture")
+    archive = _archive_operator_bundle(bundle, ["networks/shared"], force=False)
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == ["bundle/networks/shared"]
 
 
 def test_repackaging_excludes_files_created_by_a_participant(tmp_path):

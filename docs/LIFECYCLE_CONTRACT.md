@@ -44,6 +44,10 @@ reserves `manifest.json` and `genesis.json` before replacing files, including
 when you pass `--force`. Each operator must confirm the genesis digest and
 peer identities independently.
 
+The CLI publishes a requested `.tar.gz` only after compression finishes.
+If archiving fails, the previous archive remains available. The unpacked
+directory may already contain newer files. Rerun packaging before distributing it.
+
 ## Prepared hosts
 
 `xian node malachite prepare` creates a fresh private directory, installs the

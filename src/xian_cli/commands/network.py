@@ -6,6 +6,7 @@ import json
 import shlex
 import tarfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
@@ -137,8 +138,10 @@ def _without_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
 
 def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool) -> str:
     candidate = output_dir.with_suffix(output_dir.suffix + ".tar.gz")
-    try:
-        with tarfile.open(candidate, mode="w:gz" if force else "x:gz") as archive:
+    # A failed compression or close must leave the previous archive available.
+    with TemporaryDirectory(dir=candidate.parent) as directory:
+        staged = Path(directory) / candidate.name
+        with tarfile.open(staged, mode="x:gz") as archive:
             for name in files:
                 archive.add(
                     output_dir / name,
@@ -146,8 +149,15 @@ def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool)
                     recursive=False,
                     filter=_without_owner,
                 )
-    except FileExistsError:
-        raise FileExistsError(f"{candidate} already exists; pass --force to overwrite") from None
+        if force:
+            staged.replace(candidate)
+        else:
+            try:
+                candidate.hardlink_to(staged)
+            except FileExistsError:
+                raise FileExistsError(
+                    f"{candidate} already exists; pass --force to overwrite"
+                ) from None
     return str(candidate)
 
 

@@ -13,6 +13,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- A failed operator bundle export no longer publishes a partial `.tar.gz`
+  or truncates the previous archive when using `--force`.
 - Client commands reject duplicate JSON argument keys. Previously the last
   amount or recipient with the same key silently replaced earlier values.
 - Transaction submissions and wallet upgrades reject invalid wait settings
