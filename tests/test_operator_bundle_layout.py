@@ -1,5 +1,6 @@
 """Files and archive of `xian network package-operator-bundle`."""
 
+import hashlib
 import io
 import json
 import tarfile
@@ -99,8 +100,6 @@ def test_repackaging_excludes_files_created_by_a_participant(tmp_path):
 
 
 def test_archive_includes_only_manifest_catalog(tmp_path):
-    import hashlib
-
     create_network(tmp_path)
     folder = tmp_path / "networks/shared"
     catalog = folder / "privacy" / "artifacts.json"
@@ -152,7 +151,11 @@ def test_bundle_does_not_tell_who_packaged_it_or_where(tmp_path, source_kind, mo
 
 def test_bundle_refuses_a_catalog_that_differs_from_its_manifest(tmp_path):
     create_network(tmp_path)
+    original = package(tmp_path)
+    pinned = Path(original["manifest_path"]).read_bytes()
+    genesis = Path(original["genesis_path"]).read_bytes()
     folder = tmp_path / "networks/shared"
+    (folder / "genesis.json").write_bytes(genesis + b"\n")
     (folder / "artifacts.json").write_bytes(b"{}")
     path = folder / "manifest.json"
     manifest = json.loads(path.read_text())
@@ -160,7 +163,32 @@ def test_bundle_refuses_a_catalog_that_differs_from_its_manifest(tmp_path):
     path.write_text(json.dumps(manifest))
 
     with pytest.raises(ValueError, match="artifacts.json sha256 mismatch"):
-        package(tmp_path)
+        package(tmp_path, "--force")
+    assert Path(original["manifest_path"]).read_bytes() == pinned
+    assert Path(original["genesis_path"]).read_bytes() == genesis
+
+
+@pytest.mark.parametrize(
+    "ref", ["./genesis.json", "manifest.json", "GENESIS.JSON", "../outside.json", "/file", "."]
+)
+def test_catalog_must_have_its_own_path_inside_the_network_even_with_force(tmp_path, ref):
+    create_network(tmp_path)
+    folder = tmp_path / "networks/shared"
+    (folder / "genesis.json").rename(folder / "approved.json")
+    catalog = b'{"artifacts": []}'
+    (folder / "genesis.json").write_bytes(catalog)
+    path = folder / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["genesis"]["source"] = "./approved.json"
+    manifest["privacy_artifact_catalog"] = {
+        "path": ref,
+        "sha256": hashlib.sha256(catalog).hexdigest(),
+    }
+    path.write_text(json.dumps(manifest))
+
+    with pytest.raises(ValueError, match="catalog path"):
+        package(tmp_path, "--archive", "--force")
+    assert not (tmp_path / "dist/shared-operator-bundle.tar.gz").exists()
 
 
 @pytest.mark.parametrize("name", ["../../outside", "/outside", "..", "a/b", "a b"])

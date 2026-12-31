@@ -17,6 +17,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
   whose protocol upgrade timing differs from its genesis.
 - Operator bundles keep the original genesis path or download URL private.
   If you shared an earlier bundle that included a signed URL, revoke the URL.
+- Packaging checks the privacy catalog path and hash before replacing bundle
+  files. A catalog can no longer overwrite the pinned genesis with `--force`.
 
 ## 0.6.0 - 2026-12-28
 

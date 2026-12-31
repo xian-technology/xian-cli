@@ -38,8 +38,11 @@ manifest-relative reference. Keep the original file path or download URL in
 the coordinator's private records.
 
 The archive lists only the generated manifest, genesis, operator notes,
-bundle metadata and optional privacy artifact catalog. Each operator must
-confirm the genesis digest and peer identities independently.
+bundle metadata and optional privacy artifact catalog. Give the catalog its
+own relative path under the network directory. The CLI checks its pin and
+reserves `manifest.json` and `genesis.json` before replacing files, including
+when you pass `--force`. Each operator must confirm the genesis digest and
+peer identities independently.
 
 ## Prepared hosts
 

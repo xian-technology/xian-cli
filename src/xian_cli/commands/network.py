@@ -49,36 +49,10 @@ def _write_text_file(
     path.write_text(content, encoding="utf-8")
 
 
-def _safe_bundle_relative_path(ref: str) -> Path:
-    path = Path(ref)
-    if path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"bundle reference must stay relative: {ref}")
-    return path
-
-
-def _copy_optional_network_asset(
-    *,
-    manifest_path: Path,
-    bundle_dir: Path,
-    ref: str,
-    sha256: str,
-    force: bool,
-) -> None:
-    source_path = _resolve_path(
-        ref,
-        base_dir=manifest_path.parent,
-        fallback_dir=manifest_path.parent,
-    )
-    if source_path is None or not source_path.exists():
-        raise FileNotFoundError(f"network asset not found: {ref}")
-    content = source_path.read_bytes()
-    if hashlib.sha256(content).hexdigest() != sha256:
-        raise ValueError(f"{ref} sha256 mismatch: the manifest pins {sha256}")
-    target_path = bundle_dir / _safe_bundle_relative_path(ref)
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-    if target_path.exists() and not force:
-        raise FileExistsError(f"{target_path} already exists; pass --force to overwrite")
-    target_path.write_bytes(content)
+def _write_bundle_bytes(path: Path, content: bytes, *, force: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb" if force else "xb") as target:
+        target.write(content)
 
 
 def _operator_bundle_output_dir(
@@ -138,20 +112,21 @@ with the network coordinator before starting a validator.
     )
 
 
-def _copy_operator_privacy_catalog(
-    bundled_manifest: dict, *, manifest_path: Path, output_dir: Path, force: bool
-) -> str | None:
-    privacy_catalog = bundled_manifest.get("privacy_artifact_catalog")
-    if not (isinstance(privacy_catalog, dict) and privacy_catalog.get("path")):
+def _read_operator_privacy_catalog(
+    catalog: dict | None, manifest_path: Path
+) -> tuple[Path, bytes] | None:
+    """Validate the optional asset before replacing any existing bundle files."""
+    if catalog is None:
         return None
-    _copy_optional_network_asset(
-        manifest_path=manifest_path,
-        bundle_dir=output_dir,
-        ref=str(privacy_catalog["path"]),
-        sha256=privacy_catalog["sha256"],
-        force=force,
-    )
-    return str(privacy_catalog["path"])
+    path = Path(catalog["path"])
+    if path.is_absolute() or ".." in path.parts or not path.parts:
+        raise ValueError(f"catalog path must stay relative: {path}")
+    if path.parts[0].casefold() in {"manifest.json", "genesis.json"}:
+        raise ValueError(f"catalog path conflicts with a generated bundle file: {path}")
+    content = (manifest_path.parent / path).read_bytes()
+    if hashlib.sha256(content).hexdigest() != catalog["sha256"]:
+        raise ValueError(f"{path} sha256 mismatch: the manifest pins {catalog['sha256']}")
+    return path, content
 
 
 def _without_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -231,8 +206,7 @@ def _operator_genesis(
 
 def _write_operator_genesis(path: Path, genesis: bytes | dict, *, force: bool) -> None:
     if isinstance(genesis, bytes):
-        with path.open("wb" if force else "xb") as target:
-            target.write(genesis)
+        _write_bundle_bytes(path, genesis, force=force)
     else:
         get_node_setup_module().write_json(path, genesis, overwrite=force)
 
@@ -253,18 +227,18 @@ def network_package_operator_bundle(args: argparse.Namespace) -> int:
     )
     get_node_setup_module().verify_genesis_sha256(genesis_sha256, network["genesis_sha256"])
     bundled_manifest = _bundled_operator_manifest(network, genesis_sha256=genesis_sha256)
+    catalog = _read_operator_privacy_catalog(network["privacy_artifact_catalog"], manifest_path)
     bundled_manifest_path = output_dir / "networks" / network["name"] / "manifest.json"
     network_dir = bundled_manifest_path.parent
     genesis_path = network_dir / "genesis.json"
     write_json(bundled_manifest_path, bundled_manifest, force=args.force)
     _write_operator_genesis(genesis_path, genesis, force=args.force)
-    privacy_catalog = _copy_operator_privacy_catalog(
-        bundled_manifest, manifest_path=manifest_path, output_dir=network_dir, force=args.force
-    )
     _write_malachite_operator_notes(output_dir, bundled_manifest, force=args.force)
     network_files = ["manifest.json", "genesis.json"]
-    if privacy_catalog is not None:
-        network_files.append(privacy_catalog)
+    if catalog is not None:
+        path, content = catalog
+        _write_bundle_bytes(network_dir / path, content, force=args.force)
+        network_files.append(str(path))
     network_ref = network_dir.relative_to(output_dir)
     files = [str(network_ref / name) for name in network_files] + ["README.md"]
     write_json(
