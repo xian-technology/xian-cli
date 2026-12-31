@@ -13,6 +13,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- `xian client tx transfer` refuses zero and negative amounts before signing
+  so a rejected transfer cannot cost the sender a fee.
 - `xian network package-operator-bundle` refuses to distribute a manifest
   whose protocol upgrade timing differs from its genesis.
 - Operator bundles keep the original genesis path or download URL private.

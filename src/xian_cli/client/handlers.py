@@ -405,6 +405,8 @@ def handle_tx_transfer(args: argparse.Namespace) -> int:
         raise ValueError(
             f"invalid amount {args.amount!r}: {exc}, write decimals with a point (1.5)"
         ) from exc
+    if amount <= 0:
+        raise ValueError(f"invalid amount {args.amount!r}: transfer amount must be positive")
     wallet = _build_wallet(args)
     with _submission_client(args, wallet) as client:
         _require_recipient(client, args.to)

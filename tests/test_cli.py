@@ -885,6 +885,32 @@ class ClientCommandTests(unittest.TestCase):
                 main(["client", "tx", "transfer", "--node-url", "http://n", RECIPIENT, amount])
             self.assertIn(f"invalid amount {amount!r}", str(error.exception))
 
+    def test_client_tx_transfer_rejects_nonpositive_amounts_before_signing(self) -> None:
+        fake = _FakeContextClient(send_tx={"submitted": True, "mode": "async"})
+        for amount in ("0", "-0", "0.0000", "-1", "-0." + "0" * 29 + "1"):
+            with (
+                self.subTest(amount=amount),
+                patch("xian_cli.client.handlers._build_wallet") as wallet,
+                patch("xian_cli.client.handlers._make_client", return_value=fake) as client,
+                redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(ValueError, "positive"):
+                    main(
+                        [
+                            "client",
+                            "tx",
+                            "transfer",
+                            "--node-url",
+                            "http://n",
+                            RECIPIENT,
+                            amount,
+                            "--chi",
+                            "6000",
+                        ]
+                    )
+                wallet.assert_not_called()
+                client.assert_not_called()
+
     def test_client_tx_rejects_removed_chi_headroom_flags(self) -> None:
         for flag, value in (("--chi-margin", "0.5"), ("--min-chi-headroom", "100")):
             with self.subTest(flag=flag), redirect_stderr(io.StringIO()):

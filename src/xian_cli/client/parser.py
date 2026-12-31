@@ -289,7 +289,7 @@ def register_client_commands(subparsers: argparse._SubParsersAction) -> None:
     _add_wallet_args(tx_transfer_parser)
     _add_submission_args(tx_transfer_parser)
     tx_transfer_parser.add_argument("to", help="recipient address or deployed contract name")
-    tx_transfer_parser.add_argument("amount", help="amount to transfer")
+    tx_transfer_parser.add_argument("amount", help="positive amount to transfer")
     tx_transfer_parser.add_argument(
         "--token",
         default="currency",

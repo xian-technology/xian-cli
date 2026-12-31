@@ -212,9 +212,10 @@ A simulated call that fails ends with exit code 1, like a failed transaction. Th
 says why. `query balance` answers 0 for an unknown account and gives a hint when the
 address cannot be one.
 
-`tx transfer` sends to an account address (64 lowercase hex characters) or a
-deployed contract. It refuses any other recipient, since tokens sent to a
-mistyped name are lost.
+`tx transfer` sends a positive amount to an account address (64 lowercase
+hex characters) or a deployed contract. It refuses zero and negative amounts
+before signing to avoid fees on failed transfers. It also refuses any other
+recipient, since tokens sent to a mistyped name are lost.
 
 Deploy a contract from source through the same signed transaction path:
 
