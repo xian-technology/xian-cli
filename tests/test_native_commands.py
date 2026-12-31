@@ -139,6 +139,30 @@ def test_validator_generation_rejects_bad_seed_before_overwrite(tmp_path, monkey
     assert seed.read_text() == "00" * 32
 
 
+@pytest.mark.parametrize("flag", ["--private-key-file", "--private-key-env"])
+def test_validator_handoff_reads_the_exact_named_seed(tmp_path, monkeypatch, flag):
+    monkeypatch.chdir(tmp_path)
+    for name, value in (("SEED", "ab"), (" SEED", "cd")):
+        if flag == "--private-key-env":
+            monkeypatch.setenv(name, value * 32)
+        else:
+            path = tmp_path / name
+            path.write_text(value * 32 + "\n")
+            path.chmod(0o600)
+    assert main([*_generate_args(tmp_path), flag, " SEED"]) == 0
+    assert (tmp_path / "validator.key").read_text().strip() == "cd" * 32
+
+
+@pytest.mark.parametrize("flag", ["--private-key-file", "--private-key-env"])
+def test_blank_seed_source_cannot_replace_the_validator_key(tmp_path, flag):
+    existing = tmp_path / "validator.key"
+    existing.write_text("cd" * 32)
+    existing.chmod(0o600)
+    with pytest.raises(ValueError, match="non-empty"):
+        main([*_generate_args(tmp_path), flag, "  ", "--force"])
+    assert existing.read_text() == "cd" * 32
+
+
 @pytest.mark.skipif(os.name == "nt", reason="POSIX directory permissions")
 @pytest.mark.parametrize("existing_parent", [False, True])
 def test_secret_output_creates_private_parents_without_changing_existing_ones(

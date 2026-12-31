@@ -13,6 +13,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- Key imports, transaction signing and wallet upgrades use the exact file
+  path or environment variable name. Removing spaces could select another key.
 - A failed operator bundle export no longer publishes a partial `.tar.gz`
   or truncates the previous archive when using `--force`.
 - Client commands reject duplicate JSON argument keys. Previously the last

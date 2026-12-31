@@ -128,6 +128,10 @@ Pass private regular files (mode 0600) to `--network-key`, `--peer-tls-key` and
 `--validator-key`. Preparation rejects symlinked seeds and group or other access.
 `--validator-key` is optional and enables signing with a separate key.
 
+For validator key imports, client signing and wallet upgrades, pass the
+exact key file path or environment variable name. Spaces are part of the
+name. The CLI ignores surrounding whitespace in the key itself.
+
 The default `--runtime integrated` layout works with the signed Malachite image.
 For private qualification with the Python-free validator image, add
 `--runtime native`: it places the exact genesis at the root of the new home.

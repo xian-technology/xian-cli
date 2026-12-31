@@ -99,19 +99,17 @@ def _secret_sources(
     required: bool,
 ) -> list[tuple[str, str | None]]:
     sources: list[tuple[str, str | None]] = []
-    env_name = getattr(args, env_attr, None)
-    if env_name is not None:
-        env_name = str(env_name).strip()
-        if not env_name:
-            raise ValueError(f"{env_flag} requires a non-empty environment variable name")
-        sources.append((env_flag, env_name))
-
-    file_path = getattr(args, file_attr, None)
-    if file_path is not None:
-        file_path = str(file_path).strip()
-        if not file_path:
-            raise ValueError(f"{file_flag} requires a non-empty path")
-        sources.append((file_flag, file_path))
+    for attribute, flag, label in (
+        (env_attr, env_flag, "environment variable name"),
+        (file_attr, file_flag, "path"),
+    ):
+        value = getattr(args, attribute, None)
+        if value is not None:
+            name = str(value)
+            if not name.strip():
+                raise ValueError(f"{flag} requires a non-empty {label}")
+            # Trimming a path or variable name can select a different signer.
+            sources.append((flag, name))
 
     if bool(getattr(args, stdin_attr, False)):
         sources.append((stdin_flag, None))
