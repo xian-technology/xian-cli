@@ -184,6 +184,19 @@ def _native_source_bytes(source: str, manifest_path: Path, base_dir: Path) -> by
     return path.read_bytes()
 
 
+def _verify_execution_schedule(document: dict, expected: dict | None) -> None:
+    if expected is None:
+        return
+    from xian.execution_policy import genesis_schedule_text
+
+    schedule = json.loads(genesis_schedule_text(document))
+    if not isinstance(schedule, dict) or any(
+        type(schedule.get(name)) is not int or schedule[name] != value
+        for name, value in expected.items()
+    ):
+        raise ValueError("manifest execution_schedule does not match the genesis upgrade timing")
+
+
 def _operator_genesis(
     network: dict, manifest_path: Path, base_dir: Path, configs_dir: Path | None
 ) -> tuple[bytes | dict, str, str]:
@@ -196,6 +209,7 @@ def _operator_genesis(
         document = json.loads(raw.decode("utf-8"))
         if not isinstance(document, dict) or document.get("chain_id") != network["chain_id"]:
             raise ValueError("genesis chain_id does not match manifest chain_id")
+        _verify_execution_schedule(document, network["execution_schedule"])
         return raw, source, hashlib.sha256(raw).hexdigest()
 
     if not genesis["genesis_time"]:
@@ -208,6 +222,7 @@ def _operator_genesis(
         runtime_features=network["runtime_features"],
         fee_policy=network["fee_policy"],
     )
+    _verify_execution_schedule(document, network["execution_schedule"])
     return document, f"bundle:{genesis['bundle']}", get_node_setup_module().genesis_sha256(document)
 
 

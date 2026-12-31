@@ -29,6 +29,8 @@ source commits, build inputs, the native Cargo lockfile and image name.
 A source genesis must match the declared chain ID and retains its exact
 bytes. A bundle genesis must specify a genesis time. The CLI asks
 `xian-abci` to materialize it with the selected runtime features and fee policy.
+For either input, a manifest's `execution_schedule` must match the minimum
+upgrade lead and cancellation cutoff in the genesis execution policy.
 A supplied SHA-256 must match the bytes being shipped. The output manifest
 references the bundled genesis and records its SHA-256.
 

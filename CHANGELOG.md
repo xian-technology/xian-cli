@@ -11,6 +11,11 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 - `xian node malachite prepare --max-history-gb` sets a best-effort budget
   for block and receipt history on validators and replicas.
 
+### Fixed
+
+- `xian network package-operator-bundle` refuses to distribute a manifest
+  whose protocol upgrade timing differs from its genesis.
+
 ## 0.6.0 - 2026-12-28
 
 ### Breaking
