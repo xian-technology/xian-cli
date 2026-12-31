@@ -97,9 +97,21 @@ def _reject_nonfinite(token: str) -> None:
     raise ValueError(f"{token} is not a finite JSON number")
 
 
+def _unique_arguments(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    arguments = dict(pairs)
+    if len(arguments) != len(pairs):
+        raise ValueError("duplicate key in JSON arguments")
+    return arguments
+
+
 def _parse_json_object(raw: str, *, flag_name: str) -> dict[str, Any]:
     try:
-        value = json.loads(raw, parse_float=_parse_fixed, parse_constant=_reject_nonfinite)
+        value = json.loads(
+            raw,
+            parse_float=_parse_fixed,
+            parse_constant=_reject_nonfinite,
+            object_pairs_hook=_unique_arguments,
+        )
     except json.JSONDecodeError as exc:
         raise ValueError(f"{flag_name} must be valid JSON") from exc
     if not isinstance(value, dict):

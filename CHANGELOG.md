@@ -13,6 +13,10 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- Client commands reject duplicate JSON argument keys. Previously the last
+  amount or recipient with the same key silently replaced earlier values.
+- Transaction submissions and wallet upgrades reject invalid wait settings
+  before signing. Transactions also reject negative chi and nonce values.
 - `xian client tx transfer` refuses zero and negative amounts before signing
   so a rejected transfer cannot cost the sender a fee.
 - `xian network package-operator-bundle` refuses to distribute a manifest

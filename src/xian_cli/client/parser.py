@@ -1,8 +1,30 @@
 from __future__ import annotations
 
 import argparse
+import math
 
 from xian_cli.client import handlers
+
+
+def _nonnegative_integer(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("expected a nonnegative integer")
+    return number
+
+
+def _poll_seconds(value: str) -> float:
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds < 0:
+        raise argparse.ArgumentTypeError("expected a finite nonnegative interval")
+    return seconds
+
+
+def _timeout_seconds(value: str) -> float:
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("expected a finite positive timeout")
+    return seconds
 
 
 def _add_connection_args(parser: argparse.ArgumentParser) -> None:
@@ -47,12 +69,12 @@ def _add_wallet_args(parser: argparse.ArgumentParser) -> None:
 def _add_submission_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--chi",
-        type=int,
+        type=_nonnegative_integer,
         help="explicit chi to supply; omit to supply the simulated chi plus the SDK's 2-chi margin",
     )
     parser.add_argument(
         "--nonce",
-        type=int,
+        type=_nonnegative_integer,
         help="explicit nonce override",
     )
     parser.add_argument(
@@ -68,13 +90,13 @@ def _add_submission_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--timeout-seconds",
-        type=float,
-        help="receipt wait timeout in seconds",
+        type=_timeout_seconds,
+        help="positive receipt wait timeout in seconds",
     )
     parser.add_argument(
         "--poll-interval-seconds",
-        type=float,
-        help="receipt poll interval in seconds",
+        type=_poll_seconds,
+        help="nonnegative receipt poll interval in seconds",
     )
 
 
@@ -129,7 +151,10 @@ def register_client_commands(subparsers: argparse._SubParsersAction) -> None:
     upgrade_parser.add_argument("--address", help="which old address, if a phrase has several")
     upgrade_parser.add_argument("--yes", action="store_true", help="send without asking")
     upgrade_parser.add_argument(
-        "--timeout-seconds", type=float, default=60, help="how long to wait for the commit"
+        "--timeout-seconds",
+        type=_timeout_seconds,
+        default=60,
+        help="how long to wait for the commit",
     )
     upgrade_parser.set_defaults(handler=handlers.handle_wallet_upgrade)
 

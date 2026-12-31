@@ -30,6 +30,7 @@ import xian_cli.output as cli_output
 from xian_cli.cli import main
 from xian_cli.config_repo import resolve_configs_dir, resolve_network_manifest_path
 from xian_cli.models import read_network_manifest
+from xian_cli.parser import build_parser
 from xian_cli.runtime import resolve_stack_dir
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,32 @@ CANONICAL_LOCAL_MANIFEST = WORKSPACE_ROOT / "xian-configs" / "networks" / "local
 
 
 class ParserUxTests(unittest.TestCase):
+    def test_invalid_submission_options_are_refused_before_any_wallet_work(self) -> None:
+        parser = build_parser()
+        send = ["client", "tx", "send", "currency", "transfer"]
+        upgrade = ["client", "wallet", "upgrade", "--out", "test-folder"]
+        for command, option, bad_values in (
+            (send, "--timeout-seconds", ("nan", "inf", "0", "-1")),
+            (upgrade, "--timeout-seconds", ("NaN", "1e999", "0", "-1")),
+            (send, "--poll-interval-seconds", ("nan", "inf", "-0.1")),
+            (send, "--chi", ("-1",)),
+            (send, "--nonce", ("-1",)),
+        ):
+            for value in bad_values:
+                with self.subTest(command=command, option=option, value=value):
+                    error = io.StringIO()
+                    with redirect_stderr(error), self.assertRaises(SystemExit) as failure:
+                        parser.parse_args([*command, option, value])
+                    self.assertEqual(failure.exception.code, 2)
+                    self.assertIn(option, error.getvalue())
+
+        args = parser.parse_args(
+            [*send, "--timeout-seconds", "0.5", "--poll-interval-seconds", "0", "--nonce", "0"]
+        )
+        self.assertEqual(
+            (args.timeout_seconds, args.poll_interval_seconds, args.nonce), (0.5, 0, 0)
+        )
+
     def test_top_level_version_flag_reports_package_version(self) -> None:
         expected_version = version("xian-tech-cli")
         stdout = io.StringIO()
@@ -917,6 +944,20 @@ class ClientCommandTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     main(["client", "tx", "send", "currency", "approve", flag, value])
                 self.assertEqual(raised.exception.code, 2)
+
+    def test_duplicate_payment_arguments_are_rejected_before_signing(self) -> None:
+        fake = _FakeContextClient(send_tx={"submitted": True, "mode": "async"})
+        for raw in ('{"amount":1,"amount":999}', '{"order":{"to":"bob","to":"eve"}}'):
+            with (
+                self.subTest(raw=raw),
+                patch("xian_cli.client.handlers._build_wallet") as wallet,
+                patch("xian_cli.client.handlers._make_client", return_value=fake) as client,
+                redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    main(["client", "tx", "send", "currency", "transfer", "--kwargs-json", raw])
+                wallet.assert_not_called()
+                client.assert_not_called()
 
     def test_client_tx_submit_source_infers_module_name(self) -> None:
         fake_client = _FakeContextClient(

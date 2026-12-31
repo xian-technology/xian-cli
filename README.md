@@ -236,6 +236,12 @@ when a `--mode commit` wait ended without a receipt.
 fractional JSON numbers are read directly as decimals. Quote the JSON to keep
 every digit: `--kwargs-json '{"amount":0.000000000000000000000000000001}'`. Typed
 `__fixed__` wrappers are accepted too.
+Each JSON object must have unique keys, including inside nested arguments.
+
+**Submission options.** Use a positive finite `--timeout-seconds` for transactions
+and wallet upgrades. A transaction's `--poll-interval-seconds` must be finite
+and can be zero. Negative polling intervals, nonces and chi budgets are refused
+before the CLI opens a wallet.
 
 **Hybrid accounts.** For `xian client tx`, select an encrypted active credential
 with `--active-backup-file` and `--backup-password-env`, and pass the expected
