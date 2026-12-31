@@ -187,6 +187,27 @@ def test_publish_is_idempotent_and_prunes_only_verified_previous_files(node, cap
     assert Path(new["archive"]).read_bytes() == b"11"
 
 
+@pytest.mark.parametrize("linked", [None, "marker", "directory"])
+def test_publish_preserves_an_unrelated_staging_directory(node, linked):
+    pending = node.catalog / ".staging" / "operator" / "snapshot.bin"
+    pending.parent.mkdir(parents=True)
+    pending.write_bytes(b"awaiting review")
+    stage = pending.parent.parent
+    if linked == "marker":
+        (stage / ".xian-snapshot-publish").symlink_to(pending)
+    if linked == "directory":
+        (stage / ".xian-snapshot-publish").touch()
+        stage.rename(node.catalog / "operator-data")
+        stage.symlink_to(node.catalog / "operator-data", target_is_directory=True)
+
+    with pytest.raises(ValueError, match="unmanaged.*staging"):
+        main(node.publish)
+
+    assert pending.read_bytes() == b"awaiting review"
+    assert not node.restored
+    assert not (node.catalog / "index.json").exists()
+
+
 def test_publish_reclaims_the_copy_a_killed_publication_left(node, capsys):
     killed = subprocess.call(
         [

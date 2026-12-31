@@ -62,11 +62,16 @@ def _exclusive(directory):
 
 @contextmanager
 def _stage(directory):
-    # One name, used only under the lock: what is there now belongs to a killed run.
+    # A previous publisher may have been killed with a partial native export.
+    # A directory named .staging alone does not establish who created it.
     stage = directory / ".staging"
+    marker = stage / ".xian-snapshot-publish"
     if stage.exists():
+        if stage.is_symlink() or marker.is_symlink() or not marker.is_file():
+            raise ValueError(f"unmanaged staging path, inspect before retrying: {stage}")
         shutil.rmtree(stage)
     stage.mkdir(mode=0o700)
+    marker.open("xb").close()
     try:
         yield stage
     finally:

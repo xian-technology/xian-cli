@@ -65,6 +65,10 @@ listed archives. The index is a discovery mechanism. Consumers must
 authenticate the checkpoint independently.
 
 Only one publisher may operate at once. A competing run exits with an error.
+Keep `.staging` in the catalog directory reserved for the publisher. A retry
+cleans up an interrupted export only when the publisher's marker is present.
+If an older version left an unmarked `.staging` directory, inspect it and
+move it aside before retrying. Do not create the marker manually.
 Repeated identical exports reuse the same file. The publisher rejects
 another chain, a lower height or conflicting commitments at the current
 height. Before rotating, it validates the filenames and digests of prior

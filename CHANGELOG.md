@@ -19,6 +19,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
   If you shared an earlier bundle that included a signed URL, revoke the URL.
 - Packaging checks the privacy catalog path and hash before replacing bundle
   files. A catalog can no longer overwrite the pinned genesis with `--force`.
+- `xian snapshot publish` preserves unrelated `.staging` directories. Inspect
+  and move aside any unmarked staging directory left by an older publisher.
 
 ## 0.6.0 - 2026-12-28
 
