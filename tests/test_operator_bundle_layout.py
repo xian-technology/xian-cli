@@ -121,8 +121,21 @@ def test_archive_includes_only_manifest_catalog(tmp_path):
         )
 
 
-def test_bundle_does_not_tell_who_packaged_it_or_where(tmp_path):
+@pytest.mark.parametrize("source_kind", ["relative", "absolute", "signed_url"])
+def test_bundle_does_not_tell_who_packaged_it_or_where(tmp_path, source_kind, monkeypatch):
     create_network(tmp_path)
+    network = tmp_path / "networks/shared"
+    manifest_path = network / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    source_path = network / "genesis.json"
+    if source_kind == "absolute":
+        manifest["genesis"]["source"] = str(source_path)
+    elif source_kind == "signed_url":
+        manifest["genesis"]["source"] = "https://example.invalid/genesis.json?token=private"
+        monkeypatch.setattr(
+            "xian_cli.commands.network.urlopen", lambda url, timeout: source_path.open("rb")
+        )
+    manifest_path.write_text(json.dumps(manifest))
     result = package(tmp_path, "--archive")
 
     with tarfile.open(result["archive_path"]) as tar:
@@ -132,6 +145,9 @@ def test_bundle_does_not_tell_who_packaged_it_or_where(tmp_path):
         (0, 0, "", "")
     }
     assert not any(str(tmp_path).encode() in text for text in texts)
+    assert not any(b"token=private" in text for text in texts)
+    metadata = json.loads((Path(result["bundle_dir"]) / "operator-bundle.json").read_text())
+    assert metadata["source_genesis"] == "./genesis.json"
 
 
 def test_bundle_refuses_a_catalog_that_differs_from_its_manifest(tmp_path):

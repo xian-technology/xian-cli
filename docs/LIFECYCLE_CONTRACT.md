@@ -33,6 +33,9 @@ For either input, a manifest's `execution_schedule` must match the minimum
 upgrade lead and cancellation cutoff in the genesis execution policy.
 A supplied SHA-256 must match the bytes being shipped. The output manifest
 references the bundled genesis and records its SHA-256.
+For a source genesis, `source_genesis` in `operator-bundle.json` uses that same
+manifest-relative reference. Keep the original file path or download URL in
+the coordinator's private records.
 
 The archive lists only the generated manifest, genesis, operator notes,
 bundle metadata and optional privacy artifact catalog. Each operator must

@@ -13,6 +13,8 @@ from xian_cli.abci_bridge import get_genesis_builder_module, get_node_setup_modu
 from xian_cli.config_repo import resolve_configs_dir, resolve_network_manifest_path
 from xian_cli.models import read_network_manifest, write_json
 
+_BUNDLED_GENESIS = "./genesis.json"
+
 
 def _resolve_path(
     value: str | None, *, base_dir: Path, fallback_dir: Path | None = None
@@ -94,7 +96,7 @@ def _operator_bundle_output_dir(
 def _bundled_operator_manifest(network: dict, *, genesis_sha256: str) -> dict:
     """The shared manifest points at the materialized genesis, which carries the fee policy."""
     bundled_manifest = dict(network)
-    bundled_manifest["genesis"] = {"kind": "source", "source": "./genesis.json"}
+    bundled_manifest["genesis"] = {"kind": "source", "source": _BUNDLED_GENESIS}
     bundled_manifest["genesis_sha256"] = genesis_sha256
     bundled_manifest["fee_policy"] = None
     return bundled_manifest
@@ -210,7 +212,8 @@ def _operator_genesis(
         if not isinstance(document, dict) or document.get("chain_id") != network["chain_id"]:
             raise ValueError("genesis chain_id does not match manifest chain_id")
         _verify_execution_schedule(document, network["execution_schedule"])
-        return raw, source, hashlib.sha256(raw).hexdigest()
+        # The input may be a private filesystem path or a signed download URL.
+        return raw, _BUNDLED_GENESIS, hashlib.sha256(raw).hexdigest()
 
     if not genesis["genesis_time"]:
         raise ValueError("bundle genesis must pin genesis_time for consistent builds")
