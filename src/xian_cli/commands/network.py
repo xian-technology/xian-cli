@@ -136,6 +136,18 @@ def _without_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
     return entry
 
 
+def _check_bundle_targets(output_dir: Path, files: list[str]) -> None:
+    """Keep generated files independent of the operator's other copies."""
+    for name in files:
+        path = output_dir
+        for part in Path(name).parts:
+            path = path / part
+            if path.is_symlink():
+                raise ValueError(f"bundle output contains a symlink: {path}")
+        if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+            raise ValueError(f"expected a regular bundle file without hard links: {path}")
+
+
 def _archive_operator_bundle(output_dir: Path, files: list[str], *, force: bool) -> str:
     candidate = output_dir.with_suffix(output_dir.suffix + ".tar.gz")
     # A failed compression or close must leave the previous archive available.
@@ -241,16 +253,19 @@ def network_package_operator_bundle(args: argparse.Namespace) -> int:
     bundled_manifest_path = output_dir / "networks" / network["name"] / "manifest.json"
     network_dir = bundled_manifest_path.parent
     genesis_path = network_dir / "genesis.json"
+    network_files = ["manifest.json", "genesis.json"]
+    if catalog is not None:
+        network_files.append(str(catalog[0]))
+    network_ref = network_dir.relative_to(output_dir)
+    files = [str(network_ref / name) for name in network_files] + ["README.md"]
+    bundle_files = [*files, "operator-bundle.json"]
+    _check_bundle_targets(output_dir, bundle_files)
     write_json(bundled_manifest_path, bundled_manifest, force=args.force)
     _write_operator_genesis(genesis_path, genesis, force=args.force)
     _write_malachite_operator_notes(output_dir, bundled_manifest, force=args.force)
-    network_files = ["manifest.json", "genesis.json"]
     if catalog is not None:
         path, content = catalog
         _write_bundle_bytes(network_dir / path, content, force=args.force)
-        network_files.append(str(path))
-    network_ref = network_dir.relative_to(output_dir)
-    files = [str(network_ref / name) for name in network_files] + ["README.md"]
     write_json(
         output_dir / "operator-bundle.json",
         {
@@ -265,7 +280,7 @@ def network_package_operator_bundle(args: argparse.Namespace) -> int:
         force=args.force,
     )
     archive_path = (
-        _archive_operator_bundle(output_dir, [*files, "operator-bundle.json"], force=args.force)
+        _archive_operator_bundle(output_dir, bundle_files, force=args.force)
         if args.archive
         else None
     )

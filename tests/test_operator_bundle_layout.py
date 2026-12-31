@@ -142,6 +142,37 @@ def test_repackaging_excludes_files_created_by_a_participant(tmp_path):
     assert (bundle_dir / "keys/joined/validator.key").read_text() == "participant data"
 
 
+@pytest.mark.parametrize("kind", ["file", "missing", "directory", "hardlink"])
+def test_repackaging_cannot_write_through_linked_outputs(tmp_path, kind):
+    create_network(tmp_path)
+    original = package(tmp_path, "--archive")
+    archive = Path(original["archive_path"])
+    genesis = Path(original["genesis_path"])
+    network = genesis.parent
+    participant = tmp_path / "previous"
+    if kind == "directory":
+        network.rename(participant)
+        network.symlink_to(participant, target_is_directory=True)
+    else:
+        genesis.rename(participant)
+        if kind == "missing":
+            participant.unlink()
+        if kind == "hardlink":
+            genesis.hardlink_to(participant)
+        else:
+            genesis.symlink_to(participant)
+
+    before_manifest = (network / "manifest.json").read_bytes()
+    before_archive = archive.read_bytes()
+    before_genesis = genesis.read_bytes() if genesis.exists() else None
+    (tmp_path / "networks/shared/genesis.json").write_text('{"chain_id": "shared-1","v": 2}')
+    with pytest.raises(ValueError, match="link"):
+        package(tmp_path, "--archive", "--force")
+    assert (network / "manifest.json").read_bytes() == before_manifest
+    assert archive.read_bytes() == before_archive
+    assert (genesis.read_bytes() if genesis.exists() else None) == before_genesis
+
+
 def test_archive_includes_only_manifest_catalog(tmp_path):
     create_network(tmp_path)
     folder = tmp_path / "networks/shared"

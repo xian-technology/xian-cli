@@ -13,6 +13,9 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- Refreshing an operator bundle rejects linked output files and directories
+  before writing. A linked genesis could overwrite another operator's copy
+  and leave an archive that depended on a local path.
 - Key imports, transaction signing and wallet upgrades use the exact file
   path or environment variable name. Removing spaces could select another key.
 - A failed operator bundle export no longer publishes a partial `.tar.gz`

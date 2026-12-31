@@ -101,6 +101,11 @@ covers prerequisites, ports and logs.
 
 Every host of a multi-host network uses the same reviewed genesis.
 
+When refreshing an operator bundle, keep generated files separate from
+participant data. Packaging rejects symlinks in those paths and files with
+hard links, including when you pass `--force`. Use a fresh `--output`
+directory if you have linked an older bundle into another deployment.
+
 1. On each host, generate a networking key with
    `xian-malachite keygen --output <path>` and a transport key with
    `xian-malachite peer-keygen --output ./peer-tls.key`. Collect the public peer
