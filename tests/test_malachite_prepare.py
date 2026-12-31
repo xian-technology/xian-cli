@@ -159,6 +159,27 @@ def test_invalid_roster_discards_native_genesis(tmp_path):
     assert not (tmp_path / "node").exists()
 
 
+@pytest.mark.parametrize("filename", ["genesis.json", "peers.json"])
+def test_prepare_rejects_duplicate_fields_before_invoking_the_node(tmp_path, monkeypatch, filename):
+    arguments = _arguments(tmp_path)
+    path = tmp_path / filename
+    content = path.read_text().replace("{", '{"pin":"other",', 1)
+    if filename == "genesis.json":
+        content = '{"chain_id":"other","chain_id":"rehearsal"}'
+        arguments[arguments.index("--genesis-sha256") + 1] = hashlib.sha256(
+            content.encode()
+        ).hexdigest()
+    path.write_text(content)
+
+    def native(*_args):
+        pytest.fail("ambiguous operator input reached the native executable")
+
+    monkeypatch.setattr(malachite, "_native_node", native)
+    with pytest.raises(ValueError, match="duplicate key"):
+        main(arguments)
+    assert not (tmp_path / "node").exists()
+
+
 @pytest.mark.parametrize("content", [b"", b'[{"peer_id":', b"\xff\xfe\x80"])
 def test_prepare_names_the_roster_file_that_is_no_json(tmp_path, content):
     arguments = _arguments(tmp_path)

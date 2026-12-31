@@ -101,9 +101,10 @@ covers prerequisites, ports and logs.
 
 Every host of a multi-host network uses the same reviewed genesis.
 
-When refreshing an operator bundle, keep generated files separate from
-participant data. Packaging rejects symlinks in those paths and files with
-hard links, including when you pass `--force`. Use a fresh `--output`
+Use unique JSON keys and finite numbers in manifests, genesis and peer
+rosters. Keep the bundle separate from the source manifest and participant
+data. Packaging rejects symlinks at the output directory and on generated
+paths, as well as hard-linked files, even with `--force`. Use a fresh `--output`
 directory if you have linked an older bundle into another deployment.
 
 1. On each host, generate a networking key with

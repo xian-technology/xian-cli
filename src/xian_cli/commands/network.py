@@ -12,7 +12,7 @@ from urllib.request import urlopen
 
 from xian_cli.abci_bridge import get_genesis_builder_module, get_node_setup_module
 from xian_cli.config_repo import resolve_configs_dir, resolve_network_manifest_path
-from xian_cli.models import read_network_manifest, write_json
+from xian_cli.models import parse_json, read_network_manifest, write_json
 
 _BUNDLED_GENESIS = "./genesis.json"
 
@@ -61,7 +61,10 @@ def _operator_bundle_output_dir(
 ) -> Path:
     output_dir = args.output or (base_dir / "dist" / f"{network_name}-operator-bundle")
     if not output_dir.is_absolute():
-        output_dir = (base_dir / output_dir).resolve()
+        output_dir = base_dir / output_dir
+    if output_dir.is_symlink():
+        raise ValueError(f"bundle output directory is a symlink: {output_dir}")
+    output_dir = output_dir.resolve()
     if output_dir.exists() and not output_dir.is_dir():
         raise FileExistsError(f"bundle output is not a directory: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -136,7 +139,7 @@ def _without_owner(entry: tarfile.TarInfo) -> tarfile.TarInfo:
     return entry
 
 
-def _check_bundle_targets(output_dir: Path, files: list[str]) -> None:
+def _check_bundle_targets(output_dir: Path, files: list[str], manifest_path: Path) -> None:
     """Keep generated files independent of the operator's other copies."""
     for name in files:
         path = output_dir
@@ -144,7 +147,11 @@ def _check_bundle_targets(output_dir: Path, files: list[str]) -> None:
             path = path / part
             if path.is_symlink():
                 raise ValueError(f"bundle output contains a symlink: {path}")
-        if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+        if not path.exists():
+            continue
+        if path.samefile(manifest_path):
+            raise ValueError(f"bundle output would replace the source manifest: {path}")
+        if not path.is_file() or path.stat().st_nlink != 1:
             raise ValueError(f"expected a regular bundle file without hard links: {path}")
 
 
@@ -205,7 +212,7 @@ def _operator_genesis(
     if genesis["kind"] == "source":
         source = network["genesis"]["source"]
         raw = _native_source_bytes(source, manifest_path, base_dir)
-        document = json.loads(raw.decode("utf-8"))
+        document = parse_json(raw.decode("utf-8"))
         if not isinstance(document, dict) or document.get("chain_id") != network["chain_id"]:
             raise ValueError("genesis chain_id does not match manifest chain_id")
         _verify_execution_schedule(document, network["execution_schedule"])
@@ -259,7 +266,7 @@ def network_package_operator_bundle(args: argparse.Namespace) -> int:
     network_ref = network_dir.relative_to(output_dir)
     files = [str(network_ref / name) for name in network_files] + ["README.md"]
     bundle_files = [*files, "operator-bundle.json"]
-    _check_bundle_targets(output_dir, bundle_files)
+    _check_bundle_targets(output_dir, bundle_files, manifest_path)
     write_json(bundled_manifest_path, bundled_manifest, force=args.force)
     _write_operator_genesis(genesis_path, genesis, force=args.force)
     _write_malachite_operator_notes(output_dir, bundled_manifest, force=args.force)

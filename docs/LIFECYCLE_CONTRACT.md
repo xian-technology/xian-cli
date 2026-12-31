@@ -27,7 +27,9 @@ The network manifest uses schema version 1. Its optional
 source commits, build inputs, the native Cargo lockfile and image name.
 
 A source genesis must match the declared chain ID and retains its exact
-bytes. A bundle genesis must specify a genesis time. The CLI asks
+bytes. Use each JSON key once per object, including in nested balances.
+Bundle creation and home preparation reject duplicate keys and non-finite
+numbers. A bundle genesis must specify a genesis time. The CLI asks
 `xian-abci` to materialize it with the selected runtime features and fee policy.
 For either input, a manifest's `execution_schedule` must match the minimum
 upgrade lead and cancellation cutoff in the genesis execution policy.
@@ -45,8 +47,9 @@ when you pass `--force`. Each operator must confirm the genesis digest and
 peer identities independently.
 
 The CLI checks every generated file before replacing existing outputs.
-Within the bundle, keep generated files on direct paths without symbolic
-links. Do not hard-link these files to other copies. Use a fresh
+Keep both the output directory and the generated paths inside it free
+of symlinks. Do not hard-link these files to other copies or use the
+source manifest as a generated file. Use a fresh
 `--output` directory if an existing bundle contains linked outputs.
 Unrelated participant files remain untouched.
 

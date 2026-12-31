@@ -11,7 +11,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-from xian_cli.models import read_json
+from xian_cli.models import parse_json, read_json
 from xian_cli.output import emit_json
 from xian_cli.secret_files import assert_private_mode, assert_secret_file_permissions
 
@@ -115,6 +115,7 @@ def _prepare(args: argparse.Namespace) -> int:
     digest = hashlib.sha256(genesis).hexdigest()
     if digest != args.genesis_sha256:
         raise ValueError("the genesis file differs from the trusted SHA-256")
+    parse_json(genesis.decode("utf-8"))
     home = args.home.expanduser().absolute()
     home.mkdir(mode=0o700, parents=True)
     try:

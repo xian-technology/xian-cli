@@ -67,6 +67,63 @@ def test_relative_output_is_under_the_base_dir_and_must_be_a_directory(tmp_path)
     assert result["bundle_dir"] == str((tmp_path / "out" / "bundle").resolve())
 
 
+@pytest.mark.parametrize("absolute", [True, False])
+def test_refresh_does_not_follow_a_linked_bundle_directory(tmp_path, absolute):
+    create_network(tmp_path)
+    original = package(tmp_path, "--output", "approved", "--archive")
+    genesis = Path(original["genesis_path"])
+    archive = Path(original["archive_path"])
+    before = genesis.read_bytes(), archive.read_bytes()
+    link = tmp_path / "alias"
+    link.symlink_to(tmp_path / "approved", target_is_directory=True)
+    (tmp_path / "networks/shared/genesis.json").write_text('{"chain_id":"shared-1","v":2}')
+
+    with pytest.raises(ValueError, match="symlink"):
+        package(tmp_path, "--output", str(link) if absolute else link.name, "--archive", "--force")
+    assert (genesis.read_bytes(), archive.read_bytes()) == before
+
+
+def test_absolute_output_resolves_the_archive_root_before_naming_members(tmp_path):
+    create_network(tmp_path)
+    nested = tmp_path / "approved" / "nested"
+    nested.mkdir(parents=True)
+    result = package(tmp_path, "--output", str(nested / ".."), "--archive")
+    with tarfile.open(result["archive_path"]) as tar:
+        assert set(tar.getnames()) == {
+            f"approved/{name}" for name in [*BUNDLE_FILES, "operator-bundle.json"]
+        }
+    assert Path(result["archive_path"]) == tmp_path / "approved.tar.gz"
+
+
+def test_refresh_does_not_replace_the_source_manifest(tmp_path):
+    create_network(tmp_path)
+    manifest = tmp_path / "networks/shared/manifest.json"
+    before = manifest.read_bytes()
+    with pytest.raises(ValueError, match="source manifest"):
+        package(tmp_path, "--output", ".", "--force")
+    assert manifest.read_bytes() == before
+    assert not (tmp_path / "README.md").exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("manifest.json", '"chain_id":"other"'),
+        ("genesis.json", '"chain_id":"other"'),
+        ("genesis.json", '"balances":{"alice":1,"alice":2}'),
+        ("genesis.json", '"balances":{"alice":NaN}'),
+        ("genesis.json", '"balances":{"alice":1e999}'),
+    ],
+)
+def test_ambiguous_network_inputs_never_reach_the_archive(tmp_path, name, extra):
+    create_network(tmp_path)
+    source = tmp_path / "networks/shared" / name
+    source.write_text("{" + extra + "," + source.read_text()[1:])
+    with pytest.raises(ValueError, match="duplicate key|finite JSON number"):
+        package(tmp_path, "--archive")
+    assert not (tmp_path / "dist/shared-operator-bundle.tar.gz").exists()
+
+
 def test_archive_holds_the_bundle_and_is_not_overwritten_without_force(tmp_path):
     create_network(tmp_path)
 

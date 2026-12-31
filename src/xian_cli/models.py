@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import decimal
 import json
+import math
 import re
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -453,10 +455,33 @@ def write_json(
     path.write_text(content, encoding="utf-8")
 
 
+def _finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"{token} is not a finite JSON number")
+    return value
+
+
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate key in JSON object")
+    return fields
+
+
+def parse_json(raw: str, *, parse_float: Callable[[str], Any] = _finite_float) -> Any:
+    return json.loads(
+        raw,
+        parse_float=parse_float,
+        parse_constant=_finite_float,
+        object_pairs_hook=_unique_fields,
+    )
+
+
 def read_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return parse_json(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
         raise ValueError(f"{path} is not a JSON file: {exc}") from exc
 
 

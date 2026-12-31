@@ -13,6 +13,11 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- Operator inputs reject duplicate JSON keys and non-finite numbers.
+  Earlier values could disappear when parsing a peer pin or chain ID.
+- Packaging normalizes absolute paths before naming archive members and
+  refuses a symlinked bundle root or an output that replaces the source
+  manifest. A trailing `..` could put files outside the archive directory.
 - Refreshing an operator bundle rejects linked output files and directories
   before writing. A linked genesis could overwrite another operator's copy
   and leave an archive that depended on a local path.

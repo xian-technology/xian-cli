@@ -19,6 +19,7 @@ from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 
+from xian_cli.models import parse_json
 from xian_cli.node_status import rpc_base_url
 from xian_cli.output import emit_json
 from xian_cli.secret_files import load_secret_from_args, secure_write_text
@@ -93,25 +94,9 @@ def _parse_fixed(token: str) -> ContractingDecimal:
     return ContractingDecimal(canonical_fixed(token))
 
 
-def _reject_nonfinite(token: str) -> None:
-    raise ValueError(f"{token} is not a finite JSON number")
-
-
-def _unique_arguments(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    arguments = dict(pairs)
-    if len(arguments) != len(pairs):
-        raise ValueError("duplicate key in JSON arguments")
-    return arguments
-
-
 def _parse_json_object(raw: str, *, flag_name: str) -> dict[str, Any]:
     try:
-        value = json.loads(
-            raw,
-            parse_float=_parse_fixed,
-            parse_constant=_reject_nonfinite,
-            object_pairs_hook=_unique_arguments,
-        )
+        value = parse_json(raw, parse_float=_parse_fixed)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{flag_name} must be valid JSON") from exc
     if not isinstance(value, dict):
