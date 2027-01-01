@@ -13,6 +13,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- `xian client tx submit-source` preserves UTF-8 source and line endings
+  from files and pipes, matching the input to offline compilation.
 - `xian contract build-artifacts` preserves CRLF and CR line endings
   when hashing UTF-8 files and piped source, so the artifact validates
   against the original input.

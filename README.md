@@ -236,6 +236,11 @@ xian client tx submit-source ./contracts/con_counter.s.py \
   --mode commit
 ```
 
+Use a UTF-8 file or pipe UTF-8 bytes with `submit-source - --name con_counter`.
+Submission preserves the original line endings, including CRLF and bare CR,
+just like `contract build-artifacts`. If you supply a private key through
+standard input, read the contract from a file.
+
 **Results.** `xian client tx` always prints JSON. `admission` is the observed
 CheckTx response: `accepted`, `rejected` or `unknown`. Read `finalized` and
 `receipt.success` for execution. The command exits with status 1 when the node

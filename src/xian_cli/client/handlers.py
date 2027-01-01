@@ -19,6 +19,7 @@ from xian_py.wallet import Wallet
 from xian_py.xian import Xian
 from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
 
+from xian_cli.contract_source import infer_contract_module_name, read_contract_source
 from xian_cli.models import parse_json
 from xian_cli.node_status import rpc_base_url
 from xian_cli.output import emit_json
@@ -102,17 +103,6 @@ def _parse_json_object(raw: str, *, flag_name: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{flag_name} must decode to a JSON object")
     return value
-
-
-def _read_text_from_path(path: str) -> str:
-    return sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
-
-
-def _infer_contract_module_name(source_path: str) -> str:
-    filename = Path(source_path).name
-    if filename.endswith(".s.py"):
-        return filename[: -len(".s.py")]
-    return Path(filename).stem
 
 
 def _submission_kwargs(args: argparse.Namespace) -> dict[str, Any]:
@@ -362,14 +352,14 @@ def handle_tx_send(args: argparse.Namespace) -> int:
 
 
 def handle_tx_submit_source(args: argparse.Namespace) -> int:
-    code = _read_text_from_path(args.source)
+    code = read_contract_source(args.source)
     if not isinstance(code, str) or not code.strip():
         raise ValueError("contract source must be a non-empty string")
     constructor_args = _parse_json_object(
         args.args_json,
         flag_name="--args-json",
     )
-    name = args.name or (None if args.source == "-" else _infer_contract_module_name(args.source))
+    name = args.name or (None if args.source == "-" else infer_contract_module_name(args.source))
     if not isinstance(name, str) or not name.strip():
         raise ValueError("--name is required when reading source from stdin")
     name = name.strip()

@@ -24,6 +24,8 @@ behind network manifests and backend integration.
 - `models.py`: network manifest validation
 - `config_repo.py`: canonical network manifest resolution
 - `contract_bundles.py`: hash-pinned contract bundle validation helpers
+- `contract_source.py`: UTF-8 source input and module names shared by offline
+  compilation and signed submission
 - `contract build-artifacts`: offline artifact generation through
   `xian_compiler_core` (no `xian-tech-contracting` import)
 - `runtime.py`: local runtime backend integration

@@ -1015,6 +1015,43 @@ class ClientCommandTests(unittest.TestCase):
         self.assertEqual(call["nonce"], 42)
         self.assertEqual(call["code"], "counter = Variable()\n")
 
+    def test_client_tx_submit_source_preserves_utf8_input_and_line_endings(self) -> None:
+        path = Path(_write_source(self)).with_name("con_token.py")
+        raw = "@export\r\ndef quote():\r    return '€'\n".encode()
+        path.write_bytes(raw)
+        for args in ([str(path)], ["-", "--name", "con_token"]):
+            fake = _FakeContextClient(submit_contract={"submitted": True, "admission": "accepted"})
+            stdin = io.BytesIO(raw if args[0] == "-" else b"")
+            with (
+                self.subTest(args=args),
+                io.TextIOWrapper(stdin, encoding="latin-1", newline=None) as pipe,
+                patch("sys.stdin", pipe),
+                patch("xian_cli.client.handlers._build_wallet", return_value=object()),
+                patch("xian_cli.client.handlers._make_client", return_value=fake),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(main(["client", "tx", "submit-source", *args]), 0)
+                [call] = fake.submit_contract_calls
+                self.assertEqual(call["name"], "con_token")
+                self.assertEqual(call["code"].encode("utf-8"), raw)
+
+    def test_client_tx_submit_source_rejects_invalid_input_before_loading_wallet(self) -> None:
+        path = Path(_write_source(self))
+        for raw, error in [(b"# \xff\r\n", UnicodeDecodeError), (b" \r\n", ValueError)]:
+            path.write_bytes(raw)
+            for args in ([str(path)], ["-", "--name", "con_token"]):
+                with (
+                    self.subTest(args=args, raw=raw),
+                    io.TextIOWrapper(io.BytesIO(raw), encoding="latin-1") as pipe,
+                    patch("sys.stdin", pipe),
+                    patch("xian_cli.client.handlers._build_wallet") as wallet,
+                    patch("xian_cli.client.handlers._make_client") as client,
+                    self.assertRaises(error),
+                ):
+                    main(["client", "tx", "submit-source", *args])
+                wallet.assert_not_called()
+                client.assert_not_called()
+
     def test_client_tx_submit_source_requires_name_for_stdin(self) -> None:
         fake_client = _FakeContextClient(submit_contract={})
         with (
@@ -1672,6 +1709,12 @@ class ConfigRepoTests(unittest.TestCase):
                             artifact["hashes"]["input_source_sha256"],
                             hashlib.sha256(raw).hexdigest(),
                         )
+
+    def test_contract_build_artifacts_requires_name_before_reading_stdin(self) -> None:
+        stdin = io.StringIO("@export\ndef ping():\n    return 1\n")
+        with patch("sys.stdin", stdin), self.assertRaisesRegex(ValueError, "--name is required"):
+            main(["contract", "build-artifacts", "-"])
+        self.assertEqual(stdin.tell(), 0)
 
     def test_contract_build_artifacts_reads_stdin_and_preserves_hashes(
         self,
