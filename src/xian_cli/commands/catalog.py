@@ -19,14 +19,17 @@ def contract_bundle_validate(args: argparse.Namespace) -> int:
 
 def contract_build_artifacts(args: argparse.Namespace) -> int:
     source_path = args.source
+    # The artifact records the input hash before the compiler normalizes source.
+    # Keep CRLF and CR intact, including on platforms with text-mode stdin.
     if str(source_path) == "-":
-        source = sys.stdin.read()
         if not args.name:
             raise ValueError("--name is required when reading source from stdin")
+        stream = getattr(sys.stdin, "buffer", None)
+        source = sys.stdin.read() if stream is None else stream.read().decode("utf-8")
         module_name = args.name
     else:
         source_path = source_path.resolve()
-        source = source_path.read_text(encoding="utf-8")
+        source = source_path.read_text(encoding="utf-8", newline="")
         module_name = args.name or _infer_contract_module_name(source_path)
 
     artifacts = compile_contract_artifact(module_name, source)

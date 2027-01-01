@@ -1654,6 +1654,25 @@ class ConfigRepoTests(unittest.TestCase):
             self.assertEqual(payload["module_name"], "con_counter")
             self.assertEqual(payload["vm_profile"], "xian_vm_v2")
 
+    def test_contract_build_preserves_original_utf8_and_line_endings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = Path(tmp_dir) / "con_quote.s.py"
+            for newline in ("\r\n", "\r"):
+                source = newline.join(["@export", "def quote():", "    return '€'", ""])
+                raw = source.encode("utf-8")
+                path.write_bytes(raw)
+                for args in ([str(path)], ["-", "--name", "con_quote"]):
+                    with self.subTest(newline=newline, args=args):
+                        stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline=None)
+                        stdout = io.StringIO()
+                        with patch("sys.stdin", stdin), redirect_stdout(stdout):
+                            self.assertEqual(main(["contract", "build-artifacts", *args]), 0)
+                        artifact = json.loads(stdout.getvalue())
+                        self.assertEqual(
+                            artifact["hashes"]["input_source_sha256"],
+                            hashlib.sha256(raw).hexdigest(),
+                        )
+
     def test_contract_build_artifacts_reads_stdin_and_preserves_hashes(
         self,
     ) -> None:

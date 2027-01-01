@@ -13,6 +13,9 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- `xian contract build-artifacts` preserves CRLF and CR line endings
+  when hashing UTF-8 files and piped source, so the artifact validates
+  against the original input.
 - Operator inputs reject duplicate JSON keys and non-finite numbers.
   Earlier values could disappear when parsing a peer pin or chain ID.
 - Packaging normalizes absolute paths before naming archive members and

@@ -279,8 +279,9 @@ xian contract build-artifacts ./contracts/con_counter.s.py \
 
 This calls the Rust compiler core (`xian-tech-compiler-core`) directly, so the
 output is byte-identical to `xian_compiler_core.compile_contract_artifact` and to
-the WASM `@xian-tech/compiler` in the IDE. The compiler always applies its lint
-rules; they are part of admission.
+the WASM `@xian-tech/compiler` in the IDE. Use UTF-8 for files and piped
+input. The artifact records the original input hash, including line endings.
+The compiler always applies its lint rules as part of admission.
 
 ## Principles
 
