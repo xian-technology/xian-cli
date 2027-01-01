@@ -6,6 +6,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ## Unreleased
 
+## 0.7.0 - 2027-01-01
+
 ### Added
 
 - `xian node malachite prepare --max-history-gb` sets a best-effort budget
