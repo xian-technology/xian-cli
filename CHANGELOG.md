@@ -15,6 +15,7 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-cli/rel
 
 ### Fixed
 
+- `xian_cli.__version__` reports the installed version, matching `xian --version`.
 - `xian client tx submit-source` preserves UTF-8 source and line endings
   from files and pipes, matching the input to offline compilation.
 - `xian contract build-artifacts` preserves CRLF and CR line endings

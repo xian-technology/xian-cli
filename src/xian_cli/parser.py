@@ -1,22 +1,15 @@
 from __future__ import annotations
 
 import argparse
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from xian_cli import __version__
 from xian_cli.client.parser import register_client_commands
 from xian_cli.commands import catalog, doctor, network, validator
 from xian_cli.commands.localnet import register_localnet_commands
 from xian_cli.commands.malachite import register_malachite_commands
 from xian_cli.commands.operations import register_node_operations
 from xian_cli.commands.snapshots import register_snapshot_commands
-
-
-def _package_version() -> str:
-    try:
-        return version("xian-tech-cli")
-    except PackageNotFoundError:
-        return "unknown"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version",
         action="version",
-        version=f"%(prog)s {_package_version()}",
+        version=f"%(prog)s {__version__}",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

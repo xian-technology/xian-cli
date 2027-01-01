@@ -25,6 +25,7 @@ from xian_py.models import IndexedBlock, IndexedTransaction, TransactionReceipt
 from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.time import Datetime
 
+import xian_cli
 import xian_cli.client.handlers as client_handlers
 import xian_cli.output as cli_output
 from xian_cli.cli import main
@@ -66,6 +67,7 @@ class ParserUxTests(unittest.TestCase):
 
     def test_top_level_version_flag_reports_package_version(self) -> None:
         expected_version = version("xian-tech-cli")
+        self.assertEqual(xian_cli.__version__, expected_version)
         stdout = io.StringIO()
 
         with redirect_stdout(stdout):

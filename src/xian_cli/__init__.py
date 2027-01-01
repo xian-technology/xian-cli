@@ -1,3 +1,8 @@
+from importlib import metadata
+
 __all__ = ["__version__"]
 
-__version__ = "0.4.0"
+try:
+    __version__ = metadata.version("xian-tech-cli")
+except metadata.PackageNotFoundError:
+    __version__ = "unknown"
